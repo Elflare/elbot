@@ -7,7 +7,8 @@ import linecache
 import os
 import sys
 import traceback
-import pathlib
+from pathlib import Path
+import re
 
 class ToolCallError(RuntimeError):
     def __init__(self, name, message):
@@ -63,7 +64,9 @@ async def main():
         scope = {name: proxy(name) for name in init["names"]}
         scope["__name__"] = "__main__"
         scope["asyncio"] = asyncio
-        scope["pathlib"] = pathlib
+        scope["Path"] = Path
+        scope["re"] = re
+        scope["json"] = json
         # Give traceback the in-memory script's source lines, without writing a file.
         linecache.cache["<tool_weave>"] = (
             len(init["code"]), None, init["code"].splitlines(keepends=True), "<tool_weave>"
