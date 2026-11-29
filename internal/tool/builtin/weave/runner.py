@@ -63,7 +63,7 @@ async def main():
     try:
         scope = {name: proxy(name) for name in init["names"]}
         scope["__name__"] = "__main__"
-        scope["asyncio"] = asyncio
+        scope["gather"] = asyncio.gather
         scope["Path"] = Path
         scope["re"] = re
         scope["json"] = json
