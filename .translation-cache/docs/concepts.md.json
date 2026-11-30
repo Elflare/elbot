@@ -48,14 +48,6 @@
       "translation": "## Skill and ELyph\n\nSkills are reusable task extensions: they can be a set of task instructions for an Agent to read, or they can be wrapped as structured tools for the LLM to call.\n\n| Type | Form |\n| --- | --- |\n| AgentSkill | Tasks described in documentation; the LLM completes them using general tools according to the instructions. |\n| Tool-based Skill | Registered as a regular tool; the LLM calls it via structured parameters. |\n\nIt is recommended to use ELyph to express inputs, outputs, steps, and constraints for AgentSkills, although natural language Markdown can also be used. ELyph rules are injected when a specific Skill is discovered, but not when only listing the directory.\n\nFor tool-based configuration, see [AgentSkill Tool-based Configuration](configuration.md#agentskill-工具化配置). For the relationship between ELyph and Skills and the complete syntax, see [ELyph Task Notation](elyph.md).\n\n",
       "updated_at": 1795529651
     },
-    "docs/concepts.md:section:4f4e1d4aa481dcd5c87e2ab636a4e20f07cd21a607876ffc3e3a10a4c2431d46": {
-      "kind": "section",
-      "source": "## Tool Weave\n\n模型把循环、并发调用和结果处理写进一段 Python，交给 `tool_weave` 一次执行。各个工具的返回值由脚本直接处理，模型只接收脚本选出的内容。例如，批量检查几十个网页时，脚本可以把命中行写入文件，只返回命中数和文件名，既减少模型往返，也省去把网页全文放进上下文的 Token。如：\n\n```python\nfrom pathlib import Path\nprojects = {\"Go\": \"go.dev\", \"Rust\": \"blog.rust-lang.org\", \"Python\": \"blog.python.org\"}\nnews = await asyncio.gather(*(web_search(query=f\"{name} release\", include_domains=[site], time_range=\"week\", max_results=3) for name, site in projects.items()))#函数名即为已发现工具，不用声明直接使用\nreport = \"\\n\\n\".join(f\"## {name}\\n{text}\" for name, text in zip(projects, news))\nPath(\"weekly.md\").write_text(report, encoding=\"utf-8\")\nprint(await send_file(source=\"weekly.md\"))\n```\n\n",
-      "source_file": "docs/concepts.md",
-      "source_hash": "36a35786192f9d574e4eaa8910e4586ea85490ea951bfa1d8cf0f645a282f155",
-      "translation": "## Tool Weave\n\nThe model writes loops, concurrent calls, and result processing into a Python script, which is then executed in one go by `tool_weave`. The return values of various tools are processed directly by the script, and the model only receives the content selected by the script. For example, when batch-checking dozens of webpages, the script can write the matching lines to a file and return only the number of matches and the filename. This reduces model round-trips and saves tokens by avoiding placing the full text of the webpages into the context. Example:\n\n```python\nfrom pathlib import Path\nprojects = {\"Go\": \"go.dev\", \"Rust\": \"blog.rust-lang.org\", \"Python\": \"blog.python.org\"}\nnews = await asyncio.gather(*(web_search(query=f\"{name} release\", include_domains=[site], time_range=\"week\", max_results=3) for name, site in projects.items()))# Function names correspond to discovered tools and can be used directly without declaration\nreport = \"\\n\\n\".join(f\"## {name}\\n{text}\" for name, text in zip(projects, news))\nPath(\"weekly.md\").write_text(report, encoding=\"utf-8\")\nprint(await send_file(source=\"weekly.md\"))\n```\n\n",
-      "updated_at": 1795854729
-    },
     "docs/concepts.md:section:52cc8f7b161571707e11621b681bb4651b18913a36311ed1b7a0feb2555e49de": {
       "kind": "section",
       "source": "## System Prompt\n\n系统提示词在每轮请求时实时组装为一条 system message，各部分按以下顺序排列：\n\n1. Soul。\n2. 当前可用的工具与 Skill。\n3. 已激活的 Tool Tag 提示。\n4. 当前用户的常驻记忆。\n5. 当前会话的 Meta 信息。\n\nMeta 信息使用一行纯文本，例如：\n\n```text\nmeta: platform=qqonebot, conversation=private, display_name=\"昵称\"(id:1001).\nmeta: platform=qqonebot, conversation=group(id:9), display_name=\"群名片\"(id:1001), session_created_at=2026-08-27T12:34:56.\n```\n\n`display_name` 在群聊中优先使用群名片，没有群名片时使用昵称；私聊和频道中使用昵称。缺失的 ID 不输出对应括号；没有展示名但有用户 ID 时输出 `display_name=\"\"(id:xxx)`，两者都缺失时省略该字段。\n`session_created_at` 是 Session 创建时的当地时间，精确到秒；该值在 Session 生命周期内保持不变，以免时间变化降低 Prompt 缓存命中率。\n\n",
@@ -168,6 +160,14 @@
       "translation": "## Tool Discovery\n\nElBot does not inject the full schema of all tools into every round of work conversation. The default process is:\n\n1. The Agent only provides `discover_tool` and the names of currently available tools.\n2. The LLM determines which tool is needed and calls `discover_tool` to get the details.\n3. The Agent injects the discovered tool schema into subsequent requests, and the LLM then calls the specific tool.\n\nThe discovery process is independent of the model protocol: Chat Completions send the current tools in the top-level `tools` of the request; Responses append the first appearance of a definition as `additional_tools` to the native input, without repeating it later, while preserving the original position during full playback. Text returned by tool discovery is preserved independently; queries for the current time of cron, Skill descriptions, etc., will not be lost due to schema deduplication.\n\nResponses limit the currently callable tools via `tool_choice` in each round; retaining a definition in the history does not mean it is currently authorized for calling. If the definition of a tool with the same name changes, a new Session must be created.\n\nTools can restrict the applicable API types: discovery, completion, preloading, and execution are all filtered by the current conversation model, while background tasks are determined by the model they have selected.\n\n",
       "updated_at": 1793353326
     },
+    "docs/concepts.md:section:d739ac11cc6546880ba8a02bf70538dc0743dc31fd84821ba447fc1544237f76": {
+      "kind": "section",
+      "source": "## Tool Weave\n\n模型把循环、并发调用和结果处理写进一段 Python，交给 `tool_weave` 一次执行。各个工具的返回值由脚本直接处理，模型只接收脚本选出的内容。例如，批量检查几十个网页时，脚本可以把命中行写入文件，只返回命中数和文件名，既减少模型往返，也省去把网页全文放进上下文的 Token。如：\n\n```python\nprojects = {\"Go\": \"go.dev\", \"Rust\": \"blog.rust-lang.org\", \"Python\": \"blog.python.org\"}\nnews = await gather(*(web_search(query=f\"{name} release\", include_domains=[site], time_range=\"week\", max_results=3) for name, site in projects.items()))#函数名即为已发现工具，不用声明直接使用\nreport = \"\\n\\n\".join(f\"## {name}\\n{text}\" for name, text in zip(projects, news))\nPath(\"weekly.md\").write_text(report, encoding=\"utf-8\")\nprint(await send_file(source=\"weekly.md\"))\n```\n\n",
+      "source_file": "docs/concepts.md",
+      "source_hash": "a1de039a5e5e33617977aee7e9f91e9a4755c036f507e056b89d8adcf5b11843",
+      "translation": "## Tool Weave\n\nThe model writes loops, concurrent calls, and result processing into a Python script, which is then executed in one go by `tool_weave`. The return values of various tools are processed directly by the script, and the model only receives the content selected by the script. For example, when batch-checking dozens of webpages, the script can write the matching lines to a file and return only the number of matches and the filename. This reduces model round-trips and saves tokens by avoiding placing the full text of the webpages into the context. Example:\n\n```python\nprojects = {\"Go\": \"go.dev\", \"Rust\": \"blog.rust-lang.org\", \"Python\": \"blog.python.org\"}\nnews = await gather(*(web_search(query=f\"{name} release\", include_domains=[site], time_range=\"week\", max_results=3) for name, site in projects.items()))# Function names are discovered tools; use them directly without declaration\nreport = \"\\n\\n\".join(f\"## {name}\\n{text}\" for name, text in zip(projects, news))\nPath(\"weekly.md\").write_text(report, encoding=\"utf-8\")\nprint(await send_file(source=\"weekly.md\"))\n```\n\n",
+      "updated_at": 1796027366
+    },
     "docs/concepts.md:section:e2264e6545e791fdbe16a0fcc22825509c2d7b4fcd2b6c0e5d54a99feccc3680": {
       "kind": "section",
       "source": "## 查看图片\n\n`view_image` 仅适用于 Responses，可用 `@tool:view_image` 预载。图片作为工具结果交给模型。\n\n\n",
@@ -202,8 +202,8 @@
     }
   },
   "source": "docs/concepts.md",
-  "source_hash": "b23ab13cc1bc77614de84feacb40801d6460ccbc340cca23e866267bd22e3acf",
+  "source_hash": "7e4b76c76fcb31cd2b7dabd5d2959416972bf30d7518ab38db9c6002acf588ea",
   "target": "docs.en/concepts.md",
-  "updated_at": 1795860803,
+  "updated_at": 1796027366,
   "version": 3
 }
