@@ -53,7 +53,7 @@ print(await send_file(source="weekly.md"))`).
 		DependsOn("draft").
 		Tags("files").
 		String("code", "Python 源码。").
-		String("path", "本地脚本路径，内容语法和code一致。").
+		String("path", "直接运行本地脚本，填路径，内容语法和code一致。").
 		String("mode", "省略：项目 uv，否则系统 Python。显式 uv：无项目用临时环境，准备失败回退系统 Python。", share.Enum("system", "uv")).
 		StringArray("packages", "临时依赖，仅 uv。项目外用 mode=\"uv\"。").
 		Integer("timeout", "总超时，秒，默认 10。").
