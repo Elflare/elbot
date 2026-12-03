@@ -73,7 +73,7 @@ func (f *fileFixture) call(ctx context.Context, admission fileops.CommitAdmissio
 	return f.files.WithBinding(ctx, f.binding, admission)
 }
 func editRequest(path, before, after string) fileops.EditRequest {
-	return fileops.EditRequest{Path: path, Edits: []fileops.Edit{{Operation: "replace_text", OldText: before, NewText: &after}}}
+	return fileops.EditRequest{Path: path, Edits: []fileops.Edit{{Operation: "replace", OldText: before, NewText: &after}}}
 }
 func readContent(t *testing.T, path, want string) {
 	t.Helper()

@@ -220,7 +220,7 @@ func TestRunEditPreservesConfirmationSnapshot(t *testing.T) {
 			}
 			manager.Run(contextinfo.WithActor(context.Background(), actor), deps, toolshare.RunRequest{Committer: deps,
 				Session: &storage.Session{ID: "session", Mode: storage.SessionModeWork}, Actor: actor,
-				Calls: []llm.ToolCallRequest{{ID: "edit", Name: "edit_file", Arguments: `{"path":"file","edits":[{"operation":"replace_text","old_text":"before","new_text":"after"}]}`}},
+				Calls: []llm.ToolCallRequest{{ID: "edit", Name: "edit_file", Arguments: `{"path":"file","edits":[{"operation":"replace","old_text":"before","new_text":"after"}]}`}},
 			})
 			if !deps.confirmed || !strings.Contains(rollbackConfirmationText(deps.detail), "-before") || !strings.Contains(rollbackConfirmationText(deps.detail), "+after") {
 				t.Fatalf("confirmation=%q", deps.detail)

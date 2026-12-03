@@ -98,7 +98,7 @@ func TestEditFileWithOptionsEnforcesInputAndOutputLimits(t *testing.T) {
 	if err := os.WriteFile(path, original, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	edit := []Edit{{Operation: "replace_text", OldText: "alpha", NewText: textPtr("beta-long")}}
+	edit := []Edit{{Operation: "replace", OldText: "alpha", NewText: textPtr("beta-long")}}
 	result, err := EditFileWithOptions(path, "", "", false, false, 3, edit, EditFileOptions{MaxInputBytes: 3})
 	if err != nil || result.Status != operationresult.Rejected || !strings.Contains(result.Message, "file too large") {
 		t.Fatalf("expected input limit rejection, got %+v %v", result, err)

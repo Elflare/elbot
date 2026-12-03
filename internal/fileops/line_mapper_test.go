@@ -9,7 +9,7 @@ func textPtr(value string) *string { return &value }
 
 func TestApplyEditsTargetsOriginalContent(t *testing.T) {
 	got, err := ApplyEdits("A\nB\nC\n", []Edit{
-		{Operation: "replace_text", OldText: "B", NewText: textPtr("BB")},
+		{Operation: "replace", OldText: "B", NewText: textPtr("BB")},
 		{Operation: "insert", Line: 3, NewText: textPtr("X")},
 	})
 	if err != nil {
@@ -22,8 +22,8 @@ func TestApplyEditsTargetsOriginalContent(t *testing.T) {
 
 func TestApplyEditsCannotTargetEarlierOutput(t *testing.T) {
 	_, err := ApplyEdits("A\nB\n", []Edit{
-		{Operation: "replace_text", OldText: "A", NewText: textPtr("X")},
-		{Operation: "replace_text", OldText: "X", NewText: textPtr("Y")},
+		{Operation: "replace", OldText: "A", NewText: textPtr("X")},
+		{Operation: "replace", OldText: "X", NewText: textPtr("Y")},
 	})
 	if err == nil || !strings.Contains(err.Error(), "old_text not found") {
 		t.Fatalf("expected original-content match error, got %v", err)
@@ -45,7 +45,7 @@ func TestApplyEditsSamePositionInsertionsKeepRequestOrder(t *testing.T) {
 
 func TestApplyEditsRejectsOverlappingTargets(t *testing.T) {
 	_, err := ApplyEdits("A\nB\nC\n", []Edit{
-		{Operation: "replace_text", OldText: "B\nC", NewText: textPtr("BC")},
+		{Operation: "replace", OldText: "B\nC", NewText: textPtr("BC")},
 		{Operation: "replace", Line: 2, EndLine: 3, NewText: textPtr("X\n")},
 	})
 	if err == nil || !strings.Contains(err.Error(), "overlap") {
@@ -55,7 +55,7 @@ func TestApplyEditsRejectsOverlappingTargets(t *testing.T) {
 
 func TestApplyEditsAllowsInsertionAtReplacementBoundary(t *testing.T) {
 	got, err := ApplyEdits("A\nB\n", []Edit{
-		{Operation: "replace_line", Anchor: "B", NewText: textPtr("BB")},
+		{Operation: "replace", Anchor: "B", NewText: textPtr("BB")},
 		{Operation: "insert_before", Anchor: "B", NewText: textPtr("X")},
 	})
 	if err != nil {

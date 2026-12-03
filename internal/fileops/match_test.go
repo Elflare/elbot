@@ -7,7 +7,7 @@ import (
 
 func TestApplyEditsReplaceTextUniqueAndMultiline(t *testing.T) {
 	got, err := ApplyEdits("alpha\nbeta\ngamma\n", []Edit{{
-		Operation: "replace_text",
+		Operation: "replace",
 		OldText:   "beta\ngamma",
 		NewText:   textPtr("BETA\nGAMMA"),
 	}})
@@ -21,7 +21,7 @@ func TestApplyEditsReplaceTextUniqueAndMultiline(t *testing.T) {
 
 func TestApplyEditsReplaceTextCanDelete(t *testing.T) {
 	got, err := ApplyEdits("alpha\nbeta\ngamma\n", []Edit{{
-		Operation: "replace_text",
+		Operation: "replace",
 		OldText:   "beta\n",
 		NewText:   textPtr(""),
 	}})
@@ -34,7 +34,7 @@ func TestApplyEditsReplaceTextCanDelete(t *testing.T) {
 }
 
 func TestApplyEditsMatchAmbiguityShowsCandidates(t *testing.T) {
-	_, err := ApplyEdits(strings.Repeat("a\nb\n", 6), []Edit{{Operation: "replace_text", OldText: "a\nb\n", NewText: textPtr("x")}})
+	_, err := ApplyEdits(strings.Repeat("a\nb\n", 6), []Edit{{Operation: "replace", OldText: "a\nb\n", NewText: textPtr("x")}})
 	want := `edit 1: old_text matched 6 locations; provide a longer old_text, index, or all_matches:
   #1 L1-2 "a\\nb\\n"
   #2 L3-4 "a\\nb\\n"
@@ -55,7 +55,7 @@ func TestApplyEditsMatchAmbiguityShowsCandidates(t *testing.T) {
 func TestApplyEditsMatchIndexAndAllMatches(t *testing.T) {
 	two := 2
 	got, err := ApplyEdits("beta\nbeta\n", []Edit{{
-		Operation: "replace_text",
+		Operation: "replace",
 		OldText:   "beta",
 		NewText:   textPtr("BETA"),
 		Index:     &two,
@@ -68,7 +68,7 @@ func TestApplyEditsMatchIndexAndAllMatches(t *testing.T) {
 	}
 
 	got, err = ApplyEdits("beta\nbeta\n", []Edit{{
-		Operation:  "replace_text",
+		Operation:  "replace",
 		OldText:    "beta",
 		NewText:    textPtr("BETA"),
 		AllMatches: true,
@@ -84,7 +84,7 @@ func TestApplyEditsMatchIndexAndAllMatches(t *testing.T) {
 func TestApplyEditsIndexAndAllMatchesAreExclusive(t *testing.T) {
 	one := 1
 	_, err := ApplyEdits("beta\n", []Edit{{
-		Operation:  "replace_text",
+		Operation:  "replace",
 		OldText:    "beta",
 		NewText:    textPtr("BETA"),
 		Index:      &one,
@@ -97,7 +97,7 @@ func TestApplyEditsIndexAndAllMatchesAreExclusive(t *testing.T) {
 
 func TestApplyEditsLineAnchorIgnoresIndentation(t *testing.T) {
 	got, err := ApplyEdits("func main() {\n\treturn\n}\n", []Edit{{
-		Operation: "replace_line",
+		Operation: "replace",
 		Anchor:    "return",
 		NewText:   textPtr("\tfmt.Println(\"done\")\n\treturn"),
 	}})
@@ -134,7 +134,7 @@ func TestApplyEditsDeleteLineByAnchor(t *testing.T) {
 
 func TestApplyEditsAnchorMustBeSingleLine(t *testing.T) {
 	_, err := ApplyEdits("alpha\nbeta\n", []Edit{{
-		Operation: "replace_line",
+		Operation: "replace",
 		Anchor:    "alpha\nbeta",
 		NewText:   textPtr("X"),
 	}})
@@ -195,7 +195,7 @@ func TestApplyEditsDeleteLineRange(t *testing.T) {
 	}
 }
 
-func TestApplyEditsReplaceLineRangeUsesRawText(t *testing.T) {
+func TestApplyEditsReplaceLineRangePreservesTerminator(t *testing.T) {
 	tests := []struct {
 		name    string
 		text    string
@@ -205,12 +205,12 @@ func TestApplyEditsReplaceLineRangeUsesRawText(t *testing.T) {
 		want    string
 	}{
 		{name: "single line with explicit newline", text: "A\nB\nC\n", line: 2, newText: "X\n", want: "A\nX\nC\n"},
-		{name: "single line without newline joins next line", text: "A\nB\nC\n", line: 2, newText: "X", want: "A\nXC\n"},
+		{name: "single line without explicit newline", text: "A\nB\nC\n", line: 2, newText: "X", want: "A\nX\nC\n"},
 		{name: "multiple lines", text: "A\nB\nC\nD\n", line: 2, endLine: 3, newText: "X\nY\n", want: "A\nX\nY\nD\n"},
-		{name: "empty text deletes range", text: "A\nB\nC\n", line: 2, newText: "", want: "A\nC\n"},
-		{name: "unterminated final line needs leading newline", text: "A\nB", line: 2, newText: "\nX", want: "A\nX"},
-		{name: "whole terminated file does not add newline", text: "A\nB\n", line: 1, endLine: 2, newText: "X", want: "X"},
-		{name: "whole unterminated file keeps explicit newline", text: "A\nB", line: 1, endLine: 2, newText: "X\n", want: "X\n"},
+		{name: "empty text leaves a blank line", text: "A\nB\nC\n", line: 2, newText: "", want: "A\n\nC\n"},
+		{name: "unterminated final line", text: "A\nB", line: 2, newText: "X", want: "A\nX"},
+		{name: "whole terminated file", text: "A\nB\n", line: 1, endLine: 2, newText: "X", want: "X\n"},
+		{name: "whole unterminated file", text: "A\nB", line: 1, endLine: 2, newText: "X\n", want: "X"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -238,6 +238,12 @@ func TestApplyEditsReplaceLineRangeValidation(t *testing.T) {
 		want string
 	}{
 		{name: "missing new text", text: "A\n", edit: Edit{Operation: "replace", Line: 1}, want: "new_text is required"},
+		{name: "no selector", text: "A\n", edit: Edit{Operation: "replace", NewText: textPtr("X")}, want: "exactly one"},
+		{name: "line and anchor", text: "A\n", edit: Edit{Operation: "replace", Line: 1, Anchor: "A", NewText: textPtr("X")}, want: "exactly one"},
+		{name: "line and old_text", text: "A\n", edit: Edit{Operation: "replace", Line: 1, OldText: "A", NewText: textPtr("X")}, want: "exactly one"},
+		{name: "anchor and old_text", text: "A\n", edit: Edit{Operation: "replace", Anchor: "A", OldText: "A", NewText: textPtr("X")}, want: "exactly one"},
+		{name: "end_line without line", text: "A\n", edit: Edit{Operation: "replace", Anchor: "A", EndLine: 1, NewText: textPtr("X")}, want: "does not use line or end_line"},
+		{name: "line with match selector", text: "A\n", edit: Edit{Operation: "replace", Line: 1, AllMatches: true, NewText: textPtr("X")}, want: "does not support index or all_matches"},
 		{name: "reversed range", text: "A\nB\n", edit: Edit{Operation: "replace", Line: 2, EndLine: 1, NewText: textPtr("X")}, want: "end_line must be >= line"},
 		{name: "out of range", text: "A\n", edit: Edit{Operation: "replace", Line: 2, NewText: textPtr("X")}, want: "exceeds total lines"},
 		{name: "empty file", text: "", edit: Edit{Operation: "replace", Line: 1, NewText: textPtr("X")}, want: "file has no lines"},
@@ -263,7 +269,7 @@ func TestApplyEditsOverwriteIsRaw(t *testing.T) {
 }
 
 func TestApplyEditsRejectsMissingNewText(t *testing.T) {
-	_, err := ApplyEdits("alpha\n", []Edit{{Operation: "replace_text", OldText: "alpha"}})
+	_, err := ApplyEdits("alpha\n", []Edit{{Operation: "replace", OldText: "alpha"}})
 	if err == nil || !strings.Contains(err.Error(), "new_text is required") {
 		t.Fatalf("expected new_text error, got %v", err)
 	}

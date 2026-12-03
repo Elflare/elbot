@@ -412,7 +412,7 @@ func editFileBuilder() *toolshare.Builder {
 		Tags("files").
 		String("path", "相对workspace或绝对路径。", toolshare.Required()).
 		String("encoding", "默认auto；非UTF-8显式指定，如gb18030、big5、shift_jis。").
-		String("expected_revision", "已有文件∧含replace/insert/delete/overwrite⇒必填；取read_file的revision。其他操作可传以校验版本；新建时省略。").
+		String("expected_revision", "已有文件含按 line 的 replace、insert、delete 或 overwrite 时必填；取read_file的revision。其他操作可传以校验版本；新建时省略。").
 		Boolean("create", "true→允许新建；expected_revision非空→文件必须存在。").
 		Integer("context_lines", "diff上下文行数；0/省略→3，负数→0，上限20。").
 		ObjectArray("edits", "非空；定位基于编辑前原文。修改范围不重叠，插入点不在其内部；overwrite独占批次。", editProperties, []string{"operation"}, toolshare.Required())

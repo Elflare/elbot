@@ -451,7 +451,7 @@ func TestEditFileToolRejectsFileAboveHardLimit(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_text",
+			"operation": "replace",
 			"old_text":  "target",
 			"new_text":  "TARGET",
 		}},
@@ -531,7 +531,7 @@ func TestEditFileToolAllMatches(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation":   "replace_text",
+			"operation":   "replace",
 			"old_text":    "alpha",
 			"new_text":    "ALPHA",
 			"all_matches": true,
@@ -558,7 +558,7 @@ func TestEditFileToolMissingTextTargetDoesNotWrite(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_text",
+			"operation": "replace",
 			"old_text":  "wrong",
 			"new_text":  "BETA",
 		}},
@@ -611,7 +611,7 @@ func TestEditFileToolReplaceMatch(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_text",
+			"operation": "replace",
 			"old_text":  "beta\ngamma",
 			"new_text":  "BETA\nGAMMA",
 		}},
@@ -637,7 +637,7 @@ func TestEditFileToolReplaceMatchRequiresUniqueMatch(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_text",
+			"operation": "replace",
 			"old_text":  "beta",
 			"new_text":  "BETA",
 		}},
@@ -663,7 +663,7 @@ func TestEditFileToolDeleteMatch(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_text",
+			"operation": "replace",
 			"old_text":  "beta\n",
 			"new_text":  "",
 		}},
@@ -780,7 +780,7 @@ func TestEditFileToolSchemaExposesEditProtocol(t *testing.T) {
 		t.Fatalf("edit_file operation schema missing: %#v", editProperties["operation"])
 	}
 	enum, ok := operation["enum"].([]string)
-	if !ok || !slices.Equal(enum, []string{"replace_text", "replace", "insert", "delete", "insert_before", "insert_after", "replace_line", "delete_line", "overwrite"}) {
+	if !ok || !slices.Equal(enum, []string{"replace", "insert", "delete", "insert_before", "insert_after", "delete_line", "overwrite"}) {
 		t.Fatalf("edit_file operation enum = %#v", operation)
 	}
 	if edits["minItems"] != 1 || !slices.Equal(items["required"].([]string), []string{"operation"}) {
@@ -800,7 +800,7 @@ func TestEditFileToolPreflightRejectsInvalidEdits(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_text",
+			"operation": "replace",
 			"old_text":  "missing",
 			"new_text":  "MISSING",
 		}},
@@ -827,8 +827,8 @@ func TestEditFileToolBatchFailureIsAtomic(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{
-			{"operation": "replace_text", "old_text": "beta", "new_text": "BETA"},
-			{"operation": "replace_text", "old_text": "missing", "new_text": "MISSING"},
+			{"operation": "replace", "old_text": "beta", "new_text": "BETA"},
+			{"operation": "replace", "old_text": "missing", "new_text": "MISSING"},
 		},
 	})
 	result, _, err := callTool(context.Background(), (EditFileTool{Rollback: fileops.NewService(nil)}).Definition(), toolshare.CallRequest{Arguments: args})
@@ -854,7 +854,7 @@ func TestEditFileToolContextLinesAndHunkHeader(t *testing.T) {
 		"path":          path,
 		"context_lines": 1,
 		"edits": []map[string]any{{
-			"operation": "replace_text",
+			"operation": "replace",
 			"old_text":  "four",
 			"new_text":  "FOUR",
 		}},
@@ -1144,8 +1144,8 @@ func TestEditFileToolMultiHunkDiff(t *testing.T) {
 		"path":          path,
 		"context_lines": 1,
 		"edits": []map[string]any{
-			{"operation": "replace_text", "old_text": "one", "new_text": "ONE"},
-			{"operation": "replace_text", "old_text": "seven", "new_text": "SEVEN"},
+			{"operation": "replace", "old_text": "one", "new_text": "ONE"},
+			{"operation": "replace", "old_text": "seven", "new_text": "SEVEN"},
 		},
 	})
 	prepared, err := (EditFileTool{Rollback: fileops.NewService(nil)}).Definition().PrepareCall(context.Background(), toolshare.CallRequest{Arguments: args})
@@ -1178,7 +1178,7 @@ func TestEditFileToolLineModeReplacePrefix(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_line",
+			"operation": "replace",
 			"anchor":    "be",
 			"new_text":  "BETA",
 		}},
@@ -1204,7 +1204,7 @@ func TestEditFileToolLineModeToleratesIndent(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_line",
+			"operation": "replace",
 			"anchor":    "beta",
 			"new_text":  "\tbeta := 10",
 		}},
@@ -1229,7 +1229,7 @@ func TestEditFileToolLineModeMultiLineContentExpand(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_line",
+			"operation": "replace",
 			"anchor":    "beta",
 			"new_text":  "BETA1\nBETA2",
 		}},
@@ -1254,7 +1254,7 @@ func TestEditFileToolLineModeMultipleMatchesWithIndex(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_line",
+			"operation": "replace",
 			"anchor":    "beta",
 			"new_text":  "BETA",
 			"index":     2,
@@ -1281,7 +1281,7 @@ func TestEditFileToolLineModeMultipleMatchesNoIndexError(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_line",
+			"operation": "replace",
 			"anchor":    "beta",
 			"new_text":  "BETA",
 		}},
@@ -1335,7 +1335,7 @@ func TestEditFileToolLineModeNeedleWithNewlineFails(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": path,
 		"edits": []map[string]any{{
-			"operation": "replace_line",
+			"operation": "replace",
 			"anchor":    "beta\ngamma",
 			"new_text":  "X",
 		}},
@@ -1372,7 +1372,7 @@ func TestEditFileToolUsesWorkspaceRelativePath(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"path": "sample.txt",
 		"edits": []map[string]any{{
-			"operation": "replace_text",
+			"operation": "replace",
 			"old_text":  "alpha",
 			"new_text":  "beta",
 		}},
@@ -1427,7 +1427,7 @@ func TestFileToolsAbsolutePathWarnings(t *testing.T) {
 				}
 			}
 			check(read, map[string]any{"path": tc.path})
-			check(edit, map[string]any{"path": tc.path, "edits": []map[string]any{{"operation": "replace_text", "old_text": "alpha", "new_text": "beta"}}})
+			check(edit, map[string]any{"path": tc.path, "edits": []map[string]any{{"operation": "replace", "old_text": "alpha", "new_text": "beta"}}})
 		})
 	}
 }

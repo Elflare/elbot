@@ -19,16 +19,16 @@ type Edit struct {
 
 func EditOperationProperties() map[string]any {
 	return map[string]any{
-		"operation": map[string]any{"type": "string", "enum": []string{"replace_text", "replace", "insert", "delete", "insert_before", "insert_after", "replace_line", "delete_line", "overwrite"}, "description": `所需参数([ ]=可省)：
-replace_text(old_text,new_text)：精确文本替换，可跨行；
-replace(line,[end_line],new_text)/delete(line,[end_line])：替换/删除行范围；
+		"operation": map[string]any{"type": "string", "enum": []string{"replace", "insert", "delete", "insert_before", "insert_after", "delete_line", "overwrite"}, "description": `所需参数([ ]=可省)：
+replace：new_text 必填；line、anchor、old_text 三选一。line（可带 end_line）或 anchor 替换整行，old_text 精确替换片段（可跨行）；
+delete(line,[end_line])：删除行范围；
 insert(line,new_text)：按行位置插入；
 insert_before/insert_after(anchor,new_text)：匹配行前/后插入；
-replace_line(anchor,new_text)/delete_line(anchor)：替换/删除匹配整行；
+delete_line(anchor)：删除匹配整行；
 overwrite(new_text)：替换全文，必须独占批次。`},
 		"line":        map[string]any{"type": "integer", "description": "1-based；replace/delete起始行；insert位置：1=开头，N+1=末尾，空文件仅1。"},
 		"end_line":    map[string]any{"type": "integer", "description": "replace/delete结束行(含)，默认line。"},
-		"new_text":    map[string]any{"type": "string", "description": "replace_text/replace/overwrite不补换行，允许\"\"；insert/insert_before/insert_after/replace_line按整行块处理，行分隔自动、缩进自带；replace_line保留原行终止符。"},
+		"new_text":    map[string]any{"type": "string", "description": "replace 整行时保留末行原有的行终止符，空串表示留空行；按 old_text 替换时不补换行，空串表示删除片段。overwrite 不补换行；插入按整行块处理。缩进自带。"},
 		"old_text":    map[string]any{"type": "string", "description": "非空精确匹配文本，可跨行。"},
 		"anchor":      map[string]any{"type": "string", "description": "非空单行前缀，不带缩进；匹配目标行去除前导空格/Tab后的文本。"},
 		"index":       map[string]any{"type": "integer", "minimum": 1, "description": "old_text/anchor的第几个匹配，1-based；与all_matches=true互斥。"},
@@ -53,7 +53,11 @@ type resolvedEdit struct {
 func editsRequireRevision(edits []Edit) bool {
 	for _, edit := range edits {
 		switch strings.ToLower(strings.TrimSpace(edit.Operation)) {
-		case "replace", "insert", "delete", "overwrite":
+		case "replace":
+			if edit.Line != 0 {
+				return true
+			}
+		case "insert", "delete", "overwrite":
 			return true
 		}
 	}
@@ -116,20 +120,7 @@ func resolveEdit(text string, lines []editSourceLine, edit Edit, operation strin
 	if err := validateEditFields(edit, operation); err != nil {
 		return nil, err
 	}
-	switch operation {
-	case "replace_text":
-		oldText := NormalizeEditText(edit.OldText)
-		locations, err := selectMatches(text, findContentMatches(text, oldText), edit.Index, edit.AllMatches, "old_text")
-		if err != nil {
-			return nil, err
-		}
-		newText := NormalizeEditText(*edit.NewText)
-		out := make([]resolvedEdit, 0, len(locations))
-		for _, loc := range locations {
-			out = append(out, resolvedEdit{start: loc.byteStart, end: loc.byteEnd, text: newText})
-		}
-		return out, nil
-	case "replace", "delete":
+	if edit.Line != 0 && (operation == "replace" || operation == "delete") {
 		endLine := edit.EndLine
 		if endLine == 0 {
 			endLine = edit.Line
@@ -137,12 +128,33 @@ func resolveEdit(text string, lines []editSourceLine, edit Edit, operation strin
 		if err := ValidateLineRange(len(lines), edit.Line, endLine); err != nil {
 			return nil, err
 		}
-		start, end := lineDeleteRange(lines, edit.Line, endLine)
-		item := resolvedEdit{start: start, end: end}
-		if operation == "replace" {
-			item.text = NormalizeEditText(*edit.NewText)
+		if operation == "delete" {
+			start, end := lineDeleteRange(lines, edit.Line, endLine)
+			return []resolvedEdit{{start: start, end: end}}, nil
 		}
-		return []resolvedEdit{item}, nil
+		return []resolvedEdit{{start: lines[edit.Line-1].start, end: lines[endLine-1].end, text: strings.TrimSuffix(NormalizeEditText(*edit.NewText), "\n")}}, nil
+	}
+	switch operation {
+	case "replace":
+		var matches []matchLocation
+		label := "old_text"
+		newText := NormalizeEditText(*edit.NewText)
+		if edit.Anchor != "" {
+			label = "anchor"
+			matches = findLineMatches(lines, edit.Anchor)
+			newText = strings.TrimSuffix(newText, "\n")
+		} else {
+			matches = findContentMatches(text, NormalizeEditText(edit.OldText))
+		}
+		locations, err := selectMatches(text, matches, edit.Index, edit.AllMatches, label)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]resolvedEdit, 0, len(locations))
+		for _, loc := range locations {
+			out = append(out, resolvedEdit{start: loc.byteStart, end: loc.byteEnd, text: newText})
+		}
+		return out, nil
 	case "insert":
 		block, err := normalizeLineBlock(*edit.NewText)
 		if err != nil {
@@ -153,7 +165,7 @@ func resolveEdit(text string, lines []editSourceLine, edit Edit, operation strin
 			return nil, err
 		}
 		return []resolvedEdit{{start: start, end: start, text: inserted}}, nil
-	case "insert_before", "insert_after", "replace_line", "delete_line":
+	case "insert_before", "insert_after", "delete_line":
 		anchor := NormalizeEditText(edit.Anchor)
 		locations, err := selectMatches(text, findLineMatches(lines, anchor), edit.Index, edit.AllMatches, "anchor")
 		if err != nil {
@@ -178,8 +190,6 @@ func resolveEdit(text string, lines []editSourceLine, edit Edit, operation strin
 				} else {
 					out = append(out, resolvedEdit{start: line.end, end: line.end, text: "\n" + block})
 				}
-			case "replace_line":
-				out = append(out, resolvedEdit{start: line.start, end: line.end, text: block})
 			case "delete_line":
 				start, end := lineDeleteRange(lines, loc.anchorLine, loc.anchorLine)
 				out = append(out, resolvedEdit{start: start, end: end})
@@ -211,28 +221,33 @@ func validateEditFields(edit Edit, operation string) error {
 		return nil
 	}
 	switch operation {
-	case "replace_text":
-		if edit.OldText == "" {
-			return fmt.Errorf("old_text is required")
-		}
+	case "replace":
 		if edit.NewText == nil {
 			return fmt.Errorf("new_text is required")
 		}
-		if strings.TrimSpace(edit.Anchor) != "" {
-			return fmt.Errorf("operation %q uses old_text, not anchor", operation)
+		selectors := 0
+		if edit.Line != 0 {
+			selectors++
 		}
-		return rejectLineFields()
-	case "replace":
-		if edit.Line < 1 {
+		if edit.Anchor != "" {
+			selectors++
+		}
+		if edit.OldText != "" {
+			selectors++
+		}
+		if selectors != 1 {
+			return fmt.Errorf("replace requires exactly one of line, anchor, or old_text")
+		}
+		if edit.Line < 0 {
 			return fmt.Errorf("line must be >= 1")
 		}
-		if edit.NewText == nil {
-			return fmt.Errorf("new_text is required")
+		if edit.Line != 0 {
+			return rejectMatchFields()
 		}
-		if edit.OldText != "" || edit.Anchor != "" {
-			return fmt.Errorf("operation %q only uses line, optional end_line, and new_text", operation)
+		if strings.Contains(NormalizeEditText(edit.Anchor), "\n") {
+			return fmt.Errorf("anchor must be a single-line prefix")
 		}
-		return rejectMatchFields()
+		return rejectLineFields()
 	case "insert":
 		if edit.Line < 1 {
 			return fmt.Errorf("line must be >= 1")
@@ -252,7 +267,7 @@ func validateEditFields(edit Edit, operation string) error {
 			return fmt.Errorf("operation %q only uses line and optional end_line", operation)
 		}
 		return rejectMatchFields()
-	case "insert_before", "insert_after", "replace_line", "delete_line":
+	case "insert_before", "insert_after", "delete_line":
 		anchor := NormalizeEditText(edit.Anchor)
 		if anchor == "" {
 			return fmt.Errorf("anchor is required")

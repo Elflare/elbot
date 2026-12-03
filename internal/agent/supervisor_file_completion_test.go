@@ -38,7 +38,7 @@ func TestSupervisorRollbackAndBindingInvalidation(t *testing.T) {
 	if err := os.WriteFile(path, []byte("before"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	args, err := json.Marshal(map[string]any{"path": path, "edits": []map[string]string{{"operation": "replace_text", "old_text": "before", "new_text": "after"}}})
+	args, err := json.Marshal(map[string]any{"path": path, "edits": []map[string]string{{"operation": "replace", "old_text": "before", "new_text": "after"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
