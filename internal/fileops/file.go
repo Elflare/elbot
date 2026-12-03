@@ -144,7 +144,7 @@ func editFileWithResult(path, requestedEncoding, expectedRevision string, create
 			return operationresult.Result[EditResult]{Status: operationresult.Conflict, Message: fmt.Sprintf("file revision mismatch: current %s", oldRevision)}, nil
 		}
 		if !created && expectedRevision == "" && editsRequireRevision(edits) {
-			return operationresult.Result[EditResult]{Status: operationresult.InvalidArguments, Message: "expected_revision is required for replace by line, insert, delete, and overwrite on existing files"}, nil
+			return operationresult.Result[EditResult]{Status: operationresult.InvalidArguments, Message: "expected_revision is required for positional edits and overwrite on existing files"}, nil
 		}
 		newText, err := ApplyEdits(file.Text, edits)
 		if err != nil {

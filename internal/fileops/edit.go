@@ -24,9 +24,9 @@ replace：new_text 必填；line、anchor、old_text 三选一。line（可带 e
 delete(line,[end_line])：删除行范围；
 insert(line,new_text)：按行位置插入；
 insert_before/insert_after(anchor,new_text)：匹配行前/后插入；
-delete_line(anchor)：删除匹配整行；
+delete_line：line 或 anchor 二选一，删除整行；
 overwrite(new_text)：替换全文，必须独占批次。`},
-		"line":        map[string]any{"type": "integer", "description": "1-based；replace/delete起始行；insert位置：1=开头，N+1=末尾，空文件仅1。"},
+		"line":        map[string]any{"type": "integer", "description": "1-based；delete_line目标行；replace/delete起始行；insert位置：1=开头，N+1=末尾，空文件仅1。"},
 		"end_line":    map[string]any{"type": "integer", "description": "replace/delete结束行(含)，默认line。"},
 		"new_text":    map[string]any{"type": "string", "description": "replace 整行时保留末行原有的行终止符，空串表示留空行；按 old_text 替换时不补换行，空串表示删除片段。overwrite 不补换行；插入按整行块处理。缩进自带。"},
 		"old_text":    map[string]any{"type": "string", "description": "非空精确匹配文本，可跨行。"},
@@ -53,7 +53,7 @@ type resolvedEdit struct {
 func editsRequireRevision(edits []Edit) bool {
 	for _, edit := range edits {
 		switch strings.ToLower(strings.TrimSpace(edit.Operation)) {
-		case "replace":
+		case "replace", "delete_line":
 			if edit.Line != 0 {
 				return true
 			}
@@ -253,6 +253,12 @@ func validateEditFields(edit Edit, operation string) error {
 		}
 		return rejectMatchFields()
 	case "insert_before", "insert_after", "delete_line":
+		if operation == "delete_line" && edit.Line != 0 {
+			if edit.Anchor != "" || edit.EndLine != 0 || edit.OldText != "" || edit.NewText != nil {
+				return fmt.Errorf("delete_line with line does not accept anchor, end_line, old_text, or new_text")
+			}
+			return rejectMatchFields()
+		}
 		anchor := NormalizeEditText(edit.Anchor)
 		if anchor == "" {
 			return fmt.Errorf("anchor is required")
