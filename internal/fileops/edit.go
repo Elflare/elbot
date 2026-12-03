@@ -120,85 +120,70 @@ func resolveEdit(text string, lines []editSourceLine, edit Edit, operation strin
 	if err := validateEditFields(edit, operation); err != nil {
 		return nil, err
 	}
-	if edit.Line != 0 && (operation == "replace" || operation == "delete") {
-		endLine := edit.EndLine
-		if endLine == 0 {
-			endLine = edit.Line
-		}
-		if err := ValidateLineRange(len(lines), edit.Line, endLine); err != nil {
-			return nil, err
-		}
-		if operation == "delete" {
-			start, end := lineDeleteRange(lines, edit.Line, endLine)
-			return []resolvedEdit{{start: start, end: end}}, nil
-		}
-		return []resolvedEdit{{start: lines[edit.Line-1].start, end: lines[endLine-1].end, text: strings.TrimSuffix(NormalizeEditText(*edit.NewText), "\n")}}, nil
-	}
-	switch operation {
-	case "replace":
+	locations := []matchLocation{{anchorLine: edit.Line}}
+	if edit.Line == 0 {
 		var matches []matchLocation
-		label := "old_text"
-		newText := NormalizeEditText(*edit.NewText)
-		if edit.Anchor != "" {
-			label = "anchor"
-			matches = findLineMatches(lines, edit.Anchor)
-			newText = strings.TrimSuffix(newText, "\n")
-		} else {
+		label := "anchor"
+		if edit.OldText != "" {
+			label = "old_text"
 			matches = findContentMatches(text, NormalizeEditText(edit.OldText))
+		} else {
+			matches = findLineMatches(lines, NormalizeEditText(edit.Anchor))
 		}
-		locations, err := selectMatches(text, matches, edit.Index, edit.AllMatches, label)
+		var err error
+		locations, err = selectMatches(text, matches, edit.Index, edit.AllMatches, label)
 		if err != nil {
 			return nil, err
 		}
-		out := make([]resolvedEdit, 0, len(locations))
-		for _, loc := range locations {
-			out = append(out, resolvedEdit{start: loc.byteStart, end: loc.byteEnd, text: newText})
+	}
+
+	var block string
+	if edit.NewText != nil {
+		if *edit.NewText == "" && operation != "replace" {
+			return nil, fmt.Errorf("new_text must contain at least one line")
 		}
-		return out, nil
-	case "insert":
-		block, err := normalizeLineBlock(*edit.NewText)
-		if err != nil {
-			return nil, err
+		block = NormalizeEditText(*edit.NewText)
+		if edit.OldText == "" {
+			block = strings.TrimSuffix(block, "\n")
 		}
-		start, inserted, err := resolveLineInsert(text, lines, edit.Line, block)
-		if err != nil {
-			return nil, err
-		}
-		return []resolvedEdit{{start: start, end: start, text: inserted}}, nil
-	case "insert_before", "insert_after", "delete_line":
-		anchor := NormalizeEditText(edit.Anchor)
-		locations, err := selectMatches(text, findLineMatches(lines, anchor), edit.Index, edit.AllMatches, "anchor")
-		if err != nil {
-			return nil, err
-		}
-		var block string
-		if operation != "delete_line" {
-			block, err = normalizeLineBlock(*edit.NewText)
+	}
+
+	out := make([]resolvedEdit, len(locations))
+	for i, loc := range locations {
+		line := loc.anchorLine
+		item := resolvedEdit{start: loc.byteStart, end: loc.byteEnd, text: block}
+		switch operation {
+		case "insert", "insert_before", "insert_after":
+			if operation == "insert_after" {
+				line++
+			}
+			start, inserted, err := resolveLineInsert(text, lines, line, block)
 			if err != nil {
 				return nil, err
 			}
-		}
-		out := make([]resolvedEdit, 0, len(locations))
-		for _, loc := range locations {
-			line := lines[loc.anchorLine-1]
-			switch operation {
-			case "insert_before":
-				out = append(out, resolvedEdit{start: line.start, end: line.start, text: block + "\n"})
-			case "insert_after":
-				if line.fullEnd > line.end {
-					out = append(out, resolvedEdit{start: line.fullEnd, end: line.fullEnd, text: block + "\n"})
-				} else {
-					out = append(out, resolvedEdit{start: line.end, end: line.end, text: "\n" + block})
+			item = resolvedEdit{start: start, end: start, text: inserted}
+		case "replace", "delete", "delete_line":
+			if line == 0 { // old_text already supplies the exact byte range.
+				break
+			}
+			last := edit.EndLine
+			if last == 0 {
+				last = line
+			}
+			if edit.Line != 0 {
+				if err := ValidateLineRange(len(lines), line, last); err != nil {
+					return nil, err
 				}
-			case "delete_line":
-				start, end := lineDeleteRange(lines, loc.anchorLine, loc.anchorLine)
-				out = append(out, resolvedEdit{start: start, end: end})
+			}
+			if operation == "replace" {
+				item.start, item.end = lines[line-1].start, lines[last-1].end
+			} else {
+				item.start, item.end = lineDeleteRange(lines, line, last)
 			}
 		}
-		return out, nil
-	default:
-		return nil, fmt.Errorf("unsupported operation %q", edit.Operation)
+		out[i] = item
 	}
+	return out, nil
 }
 
 func validateEditFields(edit Edit, operation string) error {
@@ -318,13 +303,6 @@ func scanEditLines(text string) []editSourceLine {
 		start = end + 1
 	}
 	return lines
-}
-
-func normalizeLineBlock(text string) (string, error) {
-	if text == "" {
-		return "", fmt.Errorf("new_text must contain at least one line")
-	}
-	return strings.TrimSuffix(NormalizeEditText(text), "\n"), nil
 }
 
 func resolveLineInsert(text string, lines []editSourceLine, line int, block string) (int, string, error) {
