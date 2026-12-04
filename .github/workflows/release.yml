@@ -124,7 +124,7 @@ jobs:
           extract_section() {
             local file="$1"
             awk -v tag="$tag" '
-              /^## \[/ {
+              /^## / {
                 header=$0
                 sub(/^## \[/, "", header)
                 sub(/\].*/, "", header)
