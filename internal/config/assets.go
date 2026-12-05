@@ -26,7 +26,7 @@ var defaultConfigAssets = []DefaultAsset{
 	{Path: "state.toml", Content: defaultStateTOML, Reference: []string{"config_files", "state"}, MissingHint: "允许省略；仍需在有效配置中提供 work/chat 模型。"},
 	{Path: "SOUL.md", Content: defaultSoulMD, Presence: Required, Reference: []string{"soul", "path"}},
 	{Path: "memories.toml", Content: defaultMemoriesTOML, MissingHint: "按空记忆处理。"},
-	{Path: "elnis.toml", Content: defaultElnisTOML, Reference: []string{"config_files", "elnis"}, Topic: TopicElnis, MissingHint: "允许省略；使用主配置中的 Elnis 配置及代码默认值。"},
+	{Path: "elnis.toml", Content: defaultElnisTOML, Reference: []string{"config_files", "elnis"}, Topic: TopicElnis, MissingHint: "允许省略；文件缺失时不启用 Elnis。"},
 	{Path: "tool_tags.toml", Content: defaultToolTagsTOML, Reference: []string{"config_files", "tool_tags"}, MissingHint: "允许省略；工具自带的 tag 仍然有效，但没有文件提供的分组和提示词。"},
 	{Path: "plugins/hooks.toml", Content: defaultHooksTOML, MissingHint: "允许不配置规则 Hook；不使用时可忽略。"},
 	{Path: "plugins/.env", Content: defaultHookEnv, MissingHint: "没有额外的 Hook 环境变量；继承进程环境。"},

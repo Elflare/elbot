@@ -363,21 +363,19 @@ func TestElnisTokenDeclarations(t *testing.T) {
 	}
 }
 
-func TestElnisFileReplacesMainConfig(t *testing.T) {
+func TestElnisIgnoresMainConfig(t *testing.T) {
 	dir, service := fixture(t)
 	mainPath := filepath.Join(dir, "app.toml")
 	elnisPath := filepath.Join(dir, "elnis.toml")
 	changeTOML(t, mainPath, func(raw map[string]any) {
 		raw["elnis"] = map[string]any{"enabled": true}
 	})
-	// The bundled disabled Elnis file overrides main's enabled setting.
-	if report := check(t, service); len(report.Files) != 0 {
-		t.Fatalf("unexpected issues: %+v", report.Files)
-	}
-	removeFile(t, elnisPath)
 	report := check(t, service)
-	requireErrorCount(t, report, 1)
-	requireIssue(t, report, mainPath, config.LevelError, "Elnis 已启用")
+	requireErrorCount(t, report, 0)
+	requireIssue(t, report, mainPath, config.LevelHint, "未知字段：elnis")
+	removeFile(t, elnisPath)
+	report = check(t, service)
+	requireErrorCount(t, report, 0)
 	requireIssue(t, report, elnisPath, config.LevelHint, "文件缺失")
 }
 
@@ -387,7 +385,6 @@ func TestElnisIssueTopic(t *testing.T) {
 		change            func(map[string]any)
 	}{
 		{"path type", "app.toml", "config_files.elnis", func(raw map[string]any) { raw["config_files"].(map[string]any)["elnis"] = 123 }},
-		{"unknown inline setting", "app.toml", "elnis.typo", func(raw map[string]any) { raw["elnis"] = map[string]any{"typo": true} }},
 		{"optional slot type", "state.toml", "mode_models.elwisp1.model", func(raw map[string]any) {
 			raw["mode_models"].(map[string]any)["elwisp1"].(map[string]any)["model"] = 123
 		}},

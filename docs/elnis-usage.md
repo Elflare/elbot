@@ -4,15 +4,6 @@
 
 ## 快速开始
 
-Elnis 默认关闭。启用时先在 `app.toml` 中声明配置文件入口：
-
-```toml
-[config_files]
-elnis = "elnis.toml"
-```
-
-然后在 `elnis.toml` 中配置：
-
 ```toml
 enabled = true # Elnis 总开关；false 时不启动 HTTP runtime。
 allowed_tools = ["web_search", "web_extract"] # 默认允许 Elwisp 预加载的 ElBot 内部工具。

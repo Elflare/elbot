@@ -91,7 +91,7 @@ func TestElnisErrorLocationSupportsTOMLSyntax(t *testing.T) {
 		{"quoted slot", "state.toml", "[mode_models.'elwisp1']\r\nmodel = 123\r\n", true},
 		{"dotted slot", "state.toml", "mode_models.elwisp2.model = 123\n", true},
 		{"inline slot", "state.toml", "mode_models = { elwisp3 = { model = 123 } }\n", true},
-		{"inline elnis", "app.toml", "elnis = { http = { workers = 'wrong' } }\n", true},
+		{"inline http", "elnis.toml", "http = { workers = 'wrong' }\n", true},
 		{"inline path", "app.toml", "config_files = { elnis = 123 }\n", true},
 		{"chat model", "state.toml", "[mode_models.chat]\nmodel = 123\n", false},
 		{"multiline string", "state.toml", "ignored = '''\n[mode_models.elwisp1]\n'''\n[mode_models.chat]\nmodel = 123\n", false},

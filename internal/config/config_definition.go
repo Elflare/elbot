@@ -15,7 +15,6 @@ func CoreDefinitions() []Definition {
 			Rules: []Rule{
 				{Path: []string{"platform"}, ClosedChildren: true},
 				{Path: []string{"security", "superadmins"}, Example: true},
-				{Path: []string{"elnis"}, Topic: TopicElnis},
 				{Path: []string{"mode_models"}, Effective: true, Children: modelSlots()},
 			},
 			Apply: func(c *Config, value any) [][]string {
@@ -125,14 +124,7 @@ func elnisDefinition() Definition {
 			if !ctx.Ready("app.toml", "elnis.toml") {
 				return nil
 			}
-			issues := ctx.Config.Elnis.Validate()
-			for i := range issues {
-				issues[i].Path = ctx.Source("elnis")
-				if issues[i].Path == ctx.Config.ConfigPath {
-					issues[i].Field = append([]string{"elnis"}, issues[i].Field...)
-				}
-			}
-			return issues
+			return ctx.Config.Elnis.Validate()
 		},
 	}
 }

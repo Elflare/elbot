@@ -554,7 +554,7 @@ MUST:
 
 ## Elnis 监听枢纽
 
-Elnis 默认关闭；启用后 ElBot 启动本地 HTTP ingress，接收 Elwisp 按 Elvena 协议投递的事件。配置建议拆到独立 `elnis.toml`，`app.toml` 只保留入口：
+Elnis 默认关闭；启用后 ElBot 启动本地 HTTP ingress，接收 Elwisp 按 Elvena 协议投递的事件。默认使用主配置同目录下的 `elnis.toml`，文件缺失时保持关闭。可在 `app.toml` 中指定路径：
 
 ```toml
 [config_files]

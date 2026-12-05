@@ -44,7 +44,7 @@ type Config struct {
 	FileDelivery        FileDeliveryConfig        `toml:"file_delivery"`
 	PlatformFiles       PlatformFilesConfig       `toml:"platform_files"`
 	Platform            PlatformConfig            `toml:"platform"`
-	Elnis               ElnisConfig               `toml:"elnis"`
+	Elnis               ElnisConfig               `toml:"-"`
 	Soul                SoulConfig                `toml:"soul"`
 	ToolTags            ToolTagsConfig            `toml:"-"`
 	ConfigPath          string                    `toml:"-"`
