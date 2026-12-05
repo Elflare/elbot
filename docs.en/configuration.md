@@ -554,9 +554,9 @@ Usage: `@tool:agent 帮我检查这个项目的问题` (or `@t:agent`) will prel
 - Preloading existing tools repeatedly will not add them again, and the platform will prompt `已存在工具：<name>`.
 - `prompt` should describe specific tool usage strategies; do not write configuration mechanisms that the model does not need to know, such as "the current tag is xxx".
 
-## Elnis listening hub
+## Elnis Listening Hub
 
-Elnis is disabled by default; Once enabled, ElBot starts a local HTTP ingress to receive events delivered by Elwisp according to the Elvena protocol. It is recommended to split the configuration into a separate `elnis.toml`, and only keep the entry point in `app.toml`:
+Elnis is disabled by default; once enabled, ElBot starts a local HTTP ingress to receive events delivered by Elwisp according to the Elvena protocol. It uses `elnis.toml` in the same directory as the main configuration by default and remains disabled if the file is missing. The path can be specified in `app.toml`:
 
 ```toml
 [config_files]
@@ -564,8 +564,8 @@ elnis = "elnis.toml"
 ```
 
 - Internal tool whitelists, external tool switches, delivery disabling, tokens, and Elwisp policies are all configured in `elnis.toml`.
-- Logs only record the token name and do not write the original token text.
-- Supports three modes: `record`, `direct`, and `llm`; `llm` can use `model_slot` to select `elwisp1/2/3`, and falls back to `work` when not configured.
+- Logs only record the token name and do not write the original token.
+- Supports three modes: `record`, `direct`, and `llm`; for `llm`, `model_slot` can be used to select `elwisp1/2/3`, falling back to work mode if not configured.
 
 For complete fields, examples, and security boundaries, see [Elnis Configuration and Usage](elnis-usage.md).
 

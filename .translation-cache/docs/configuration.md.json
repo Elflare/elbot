@@ -16,14 +16,6 @@
       "translation": "## Platform Configuration\n\nCLI enabled by default:\n\n```toml\n[platform.cli]\nenabled = true\n```\n\nQQ Official Bot, QQ OneBot, and Telegram are commented out in the default examples; when enabling them, you must provide their respective authentication information and trigger keywords. Media downloads are restricted according to `[platform_files]`.\n\n",
       "updated_at": 1793371570
     },
-    "docs/configuration.md:section:06f9c9a65328fa1e5a1b119b3c66f5214085c4c82dce37156451f43926d65f35": {
-      "kind": "section",
-      "source": "## Elnis 监听枢纽\n\nElnis 默认关闭；启用后 ElBot 启动本地 HTTP ingress，接收 Elwisp 按 Elvena 协议投递的事件。配置建议拆到独立 `elnis.toml`，`app.toml` 只保留入口：\n\n```toml\n[config_files]\nelnis = \"elnis.toml\"\n```\n\n- 内部工具白名单、外部工具开关、投递禁用、token、Elwisp 策略均在 `elnis.toml` 中配置。\n- 日志只记录 token name，不写 token 原文。\n- 支持 `record`、`direct`、`llm` 三种模式；`llm` 可用 `model_slot` 选 `elwisp1/2/3`，未配置时回退 `work`。\n\n完整字段、示例与安全边界见 [Elnis 配置与使用](elnis-usage.md)。\n\n",
-      "source_file": "docs/configuration.md",
-      "source_hash": "2a597609338f090faf927c8f24ef95855939b63231b53d3346bfb7c61ef1812b",
-      "translation": "## Elnis listening hub\n\nElnis is disabled by default; Once enabled, ElBot starts a local HTTP ingress to receive events delivered by Elwisp according to the Elvena protocol. It is recommended to split the configuration into a separate `elnis.toml`, and only keep the entry point in `app.toml`:\n\n```toml\n[config_files]\nelnis = \"elnis.toml\"\n```\n\n- Internal tool whitelists, external tool switches, delivery disabling, tokens, and Elwisp policies are all configured in `elnis.toml`.\n- Logs only record the token name and do not write the original token text.\n- Supports three modes: `record`, `direct`, and `llm`; `llm` can use `model_slot` to select `elwisp1/2/3`, and falls back to `work` when not configured.\n\nFor complete fields, examples, and security boundaries, see [Elnis Configuration and Usage](elnis-usage.md).\n\n",
-      "updated_at": 1793418892
-    },
     "docs/configuration.md:section:095d57f474c7646378939b101357529e737ebd76c51d2e7768ab0c0b8e2131c3": {
       "kind": "section",
       "source": "## Context 与压缩\n\n```toml\n[context]\ncompact_enabled = true\ncompact_trigger_ratio = 0.8\n```\n\n- 开启后，上下文接近窗口上限时自动压缩；也可用 `/compact` 手动触发。\n- 压缩成功后切换到独立的新 Session，不修改原 Session 的历史。\n- 两种协议共用上述开关、阈值和当前模型的窗口配置。Responses 调用当前对话模型的 `/responses/compact`，以整个原生返回窗口作为新会话起点。\n\n模型窗口在 `providers.toml` 的 `model_configs` 中配置：\n\n```toml\n[providers.deepseek.model_configs.\"deepseek-chat\"]\ncontext_window = 64000\n\n[model_metadata]\ndefault_context_window = 256000\n```\n\n- `[model_metadata].default_context_window` 是全局回退值，默认 `256000`，模型块里没配 `context_window` 时使用。\n\n",
@@ -31,6 +23,14 @@
       "source_hash": "6b0e34bde77afe179728d0120fd7d19c416f45fd04e0e8a99891553d208c2686",
       "translation": "## Context and Compaction\n\n```toml\n[context]\ncompact_enabled = true\ncompact_trigger_ratio = 0.8\n```\n\n- When enabled, context is automatically compacted when it approaches the window limit; it can also be manually triggered using `/compact`.\n- After successful compaction, it switches to a new independent Session without modifying the history of the original Session.\n- Both protocols share the aforementioned switches, thresholds, and window configurations of the current model. Responses call the `/responses/compact` of the current conversation model, using the entire native return window as the starting point for the new Session.\n\nThe model window is configured in `model_configs` of `providers.toml`:\n\n```toml\n[providers.deepseek.model_configs.\"deepseek-chat\"]\ncontext_window = 64000\n\n[model_metadata]\ndefault_context_window = 256000\n```\n\n- `[model_metadata].default_context_window` is the global fallback value, defaulting to `256000`, and is used when `context_window` is not configured in the model block.\n\n",
       "updated_at": 1793371570
+    },
+    "docs/configuration.md:section:2bfd565e730a1bfed3557fcde93f79e3ed43b5f2ca8b91e02851e579eb724a7f": {
+      "kind": "section",
+      "source": "## Elnis 监听枢纽\n\nElnis 默认关闭；启用后 ElBot 启动本地 HTTP ingress，接收 Elwisp 按 Elvena 协议投递的事件。默认使用主配置同目录下的 `elnis.toml`，文件缺失时保持关闭。可在 `app.toml` 中指定路径：\n\n```toml\n[config_files]\nelnis = \"elnis.toml\"\n```\n\n- 内部工具白名单、外部工具开关、投递禁用、token、Elwisp 策略均在 `elnis.toml` 中配置。\n- 日志只记录 token name，不写 token 原文。\n- 支持 `record`、`direct`、`llm` 三种模式；`llm` 可用 `model_slot` 选 `elwisp1/2/3`，未配置时回退 `work`。\n\n完整字段、示例与安全边界见 [Elnis 配置与使用](elnis-usage.md)。\n\n",
+      "source_file": "docs/configuration.md",
+      "source_hash": "a896ab3bc03aba117cc07730552da9f521254d2773eae3d12b088c577d67d736",
+      "translation": "## Elnis Listening Hub\n\nElnis is disabled by default; once enabled, ElBot starts a local HTTP ingress to receive events delivered by Elwisp according to the Elvena protocol. It uses `elnis.toml` in the same directory as the main configuration by default and remains disabled if the file is missing. The path can be specified in `app.toml`:\n\n```toml\n[config_files]\nelnis = \"elnis.toml\"\n```\n\n- Internal tool whitelists, external tool switches, delivery disabling, tokens, and Elwisp policies are all configured in `elnis.toml`.\n- Logs only record the token name and do not write the original token.\n- Supports three modes: `record`, `direct`, and `llm`; for `llm`, `model_slot` can be used to select `elwisp1/2/3`, falling back to work mode if not configured.\n\nFor complete fields, examples, and security boundaries, see [Elnis Configuration and Usage](elnis-usage.md).\n\n",
+      "updated_at": 1796459673
     },
     "docs/configuration.md:section:32d3df53a39661e7db851225cb4ac8d75ee3230396bd98f0392496dfed1e43a5": {
       "kind": "section",
@@ -274,8 +274,8 @@
     }
   },
   "source": "docs/configuration.md",
-  "source_hash": "655fd41e4382fe665b6709849db3fa93655202ee15c433be5a194afb8127e2c2",
+  "source_hash": "7c8a8ad0d4a66a2587aea336e616066d6a14d26136e26c6406cebe66ae6b5b4f",
   "target": "docs.en/configuration.md",
-  "updated_at": 1795530817,
+  "updated_at": 1796459673,
   "version": 3
 }
