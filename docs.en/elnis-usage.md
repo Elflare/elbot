@@ -6,31 +6,22 @@ This article follows [Elnis listening hub](elnis.md) and explains how to enable 
 
 ## Quick Start
 
-Elnis is disabled by default. To enable it, first declare the configuration file entry in `app.toml`:
-
 ```toml
-[config_files]
-elnis = "elnis.toml"
-```
-
-Then configure it in `elnis.toml`:
-
-```toml
-enabled = true # Main switch for Elnis; the HTTP runtime will not start if set to false.
-allowed_tools = ["web_search", "web_extract"] # Default allowed internal ElBot tools preloaded by Elwisp.
+enabled = true # Elnis master switch; HTTP runtime will not start if false.
+allowed_tools = ["web_search", "web_extract"] # Default allowed ElBot internal tools preloaded by Elwisp.
 
 [http]
-addr = "127.0.0.1:32170" # It is recommended to bind to a local address first; use a reverse proxy or intranet forwarding if exposure is needed.
+addr = "127.0.0.1:32170" # Recommended to bind to local address first; use a reverse proxy or intranet forwarding when exposure is needed.
 max_body_bytes = 1048576 # Maximum body size for a single Elvena request.
-queue_size = 128 # Background queue length in llm mode.
-workers = 2 # Number of background workers in llm mode.
-read_header_timeout_seconds = 5 # Timeout for reading request headers.
-read_timeout_seconds = 30 # Timeout for reading the entire request (including body).
+queue_size = 128 # Background queue length for llm mode.
+workers = 2 # Number of background workers for llm mode.
+read_header_timeout_seconds = 5 # Request header read timeout.
+read_timeout_seconds = 30 # Read timeout for the entire request (including body).
 write_timeout_seconds = 300 # Timeout for handler execution and response writing; direct mode may involve external I/O, so the default is more lenient.
-idle_timeout_seconds = 60 # Idle timeout for keep-alive connections.
+idle_timeout_seconds = 60 # Keep-alive idle connection timeout.
 
 [tokens.home]
-token_env = ["ELNIS_HOME_TOKEN"] # Read from system environment variables or the .env file in the configuration directory.
+token_env = ["ELNIS_HOME_TOKEN"] # Read from system environment variables or .env in the config directory.
 
 [delivery_disabled]
 targets = [
@@ -39,10 +30,10 @@ targets = [
   # { platform = "qqonebot", type = "group", id = "987654321" },
 ]
 
-# Elwisp is enabled by default; configure it only when you need to restrict tokens, override delivery strategies, or disable it.
+# Elwisp is enabled by default; configure only when you need to restrict tokens, override delivery strategies, or disable it.
 [elwisps.server-watchdog]
 allowed_tokens = ["home"]
-allowed_tools = ["shell", "web_search"] # Overrides the top-level allowed_tools if present.
+allowed_tools = ["shell", "web_search"] # Overrides top-level allowed_tools if present.
 disabled_external_tools = ["danger_tool"] # External tools are allowed by default; only specified tools are disabled here.
 disabled_targets = [
   # { platform = "qqonebot", type = "group", id = "987654321" },
@@ -52,7 +43,7 @@ disabled_targets = [
 enabled = false # This Elwisp is disabled only if explicitly set to enabled=false.
 ```
 
-`.env` Example:
+`.env` example:
 
 ```dotenv
 ELNIS_HOME_TOKEN=change-me
@@ -60,17 +51,17 @@ ELNIS_HOME_TOKEN=change-me
 
 Configuration Notes:
 
-- **Startup Condition**: The Elnis HTTP runtime will not start when `enabled=false`.
-- `elbot client` is a CLI-only mode; the Elnis HTTP runtime will not start even if `enabled=true`; use `elbot run` or `elbot service run` to receive events.
-- `targets=[{"platform":"cli"}]` only takes effect in two cases: Elnis and the CLI are in the same `elbot run` foreground process, or the service mode has enabled the CLI remote server. An independent `elbot client` process must connect to the server to receive notifications.
-- **token**: The token is not written to the configuration file; place it in system environment variables or the `.env` in the configuration directory; `token_env` supports multiple variable names to be tried in order; `allowed_tokens` restricts which tokens can deliver on behalf of the Elwisp; if omitted, any authenticated token is allowed.
-- **Elwisp Activation**: Enabled by default. Events will be received if `[elwisps.<name>]` is missing, if it's present but `enabled` is missing, or if `enabled=true` is set; it is disabled only if explicitly set to `enabled=false`.
-- **Tool Whitelist**: The top-level `allowed_tools` is the default whitelist for internal ElBot tools; it is overridden if a specific Elwisp has `allowed_tools`; external tools are allowed by default, and a specific Elwisp can use `disabled_external_tools` to disable specified items.
-- **Delivery**: Allowed by default; only targets explicitly listed in `[delivery_disabled].targets` or a single Elwisp's `disabled_targets` will be prohibited.
-- **Timeout**: If less than or equal to 0, the safe default values mentioned above are used; 0 cannot be used to disable the timeout.
-- **Exposure**: Non-loopback addresses should be placed behind a reverse proxy, which handles TLS, connection limits, and request rate limiting; application-layer timeouts cannot replace these boundaries.
+- **Startup Condition**: Elnis HTTP runtime will not start if `enabled=false`.
+- `elbot client` is a CLI-only mode; Elnis HTTP runtime will not start even if `enabled=true`. Use `elbot run` or `elbot service run` when you need to receive events.
+- `targets=[{"platform":"cli"}]` only takes effect in two cases: Elnis and the CLI are in the same `elbot run` foreground process, or the service mode has enabled the CLI remote server. Independent `elbot client` processes must connect to the server before they can receive notifications.
+- **token**: Do not write the token directly into the configuration; place it in system environment variables or the `.env` file in the config directory. `token_env` supports multiple variable names to be tried in order; `allowed_tokens` restricts which tokens can deliver on behalf of the Elwisp; if omitted, any authenticated token is allowed.
+- **Elwisp Activation**: Enabled by default. An Elwisp will receive events if `[elwisps.<name>]` is not specified, if it is specified but `enabled` is omitted, or if `enabled=true`. It is disabled only if explicitly set to `enabled=false`.
+- **Tool Whitelist**: The top-level `allowed_tools` is the default whitelist for ElBot internal tools; it is overridden if a specific Elwisp has its own `allowed_tools`. External tools are allowed by default, and specific items can be disabled using `disabled_external_tools` for an individual Elwisp.
+- **Delivery**: Allowed by default; only targets explicitly listed in `[delivery_disabled].targets` or a specific Elwisp's `disabled_targets` will be prohibited.
+- **Timeout**: Values less than or equal to 0 will use the security default values mentioned above; 0 cannot be used to disable timeouts.
+- **Exposure**: Non-loopback addresses should be placed behind a reverse proxy, which should handle TLS, connection limits, and request rate limiting; application-layer timeouts cannot replace these boundaries.
 
-When you need ElBot to generate an Elwisp, simply state your requirement in a superadmin Session in work mode, for example, `@tool:elwisp_creator 帮我创建一个监听 RSS 更新并通过 Elnis 投递摘要的 Elwisp`.
+When you need ElBot to generate an Elwisp, simply state your requirements in a superadmin Session in work mode, for example: `@tool:elwisp_creator Help me create an Elwisp that monitors RSS updates and delivers summaries via Elnis`.
 
 After starting, you can use curl to test a `direct` event:
 
@@ -84,13 +75,13 @@ curl -sS http://127.0.0.1:32170/elvena/v3/events \
     "source":"minecraft-main",
     "id":"cpu-alert-001",
     "mode":"direct",
-    "title":"服务器 CPU 异常",
-    "content":"minecraft-main CPU 使用率超过阈值。",
+    "title":"Server CPU Anomaly",
+    "content":"minecraft-main CPU usage exceeded the threshold.",
     "targets":[{"platform":"cli"}]
   }'
 ```
 
-Sending the same `elwisp.name + source + id` again will return a duplicate and will not be redistributed.
+Sending the same `elwisp.name + source + id` again will return a duplicate response and will not be redistributed.
 
 ## Elvena Request Example
 
