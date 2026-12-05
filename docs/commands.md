@@ -189,7 +189,7 @@ work 模式下 LLM 可用 `discover_tool` 按需发现；聊天中也可用 `@to
 
 示例：`/log -w -n 10` · `/log --system` · `/audit --event tool_call_completed --risk high` · `/audit -t --run_source cron` · `/elwisp server-watchdog --mode llm --since 2h` · `/usage --by day -d 30` · `/usage -n 2-4 -m gpt-4o`。
 
-- `/usage` 从审计日志的 `llm_usage` 事件聚合，按模型/天/会话分组统计 prompt、completion、total、cache 和耗时；未知、非法或溢出的值显示 `null` 并传递到受影响的分组和总计项，明确的零正常统计，用量未知的调用仍计入次数，扫描遇到损坏记录时提示统计可能不完整。
+- `/usage` 从审计日志的 `llm_usage` 事件聚合，按模型/天/会话分组统计 prompt、completion、total、cache 和耗时，会跳过缺失和无效值。
 - 工具参数日志最多 512 rune，工具返回的日志摘要最多 1024 rune，截断省略号计入上限（汉字按 1 rune）；实际调用参数和返回给模型的结果不受日志限长影响。
 
 ## 高风险工具确认

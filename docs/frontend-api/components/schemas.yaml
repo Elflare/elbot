@@ -549,6 +549,7 @@ schemas:
         damaged_lines: { type: array, items: { type: string } }
       required: [items, damaged_count, damaged_lines]
     UsageBucket:
+      description: 各用量列独立汇总有效值；没有有效值或总和溢出时为 null。calls 包含用量缺失的调用。
       type: object
       properties:
         key: { type: string }

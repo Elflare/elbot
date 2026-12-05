@@ -118,8 +118,8 @@ func usageEntry(model, prompt, total string) logging.LogEntry {
 	return logging.LogEntry{Type: events.ContentJSON, Time: time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC), Identity: events.LogIdentity{SessionID: "s"}, Content: `{"provider":"p","model":"` + model + `","prompt_tokens":` + prompt + `,"completion_tokens":0,"total_tokens":` + total + `,"cache_hit_tokens":0,"elapsed_ms":1}`}
 }
 
-func TestUsageUnknownAndOverflowRemainNull(t *testing.T) {
-	provider := &logStub{result: logging.LogQueryResult{Entries: []logging.LogEntry{usageEntry("m", "3", "10"), usageEntry("m", "null", "0"), usageEntry("other", "0", "9223372036854775807")}, DamagedCount: 2}}
+func TestUsageSkipsUnknownAndPreservesOverflow(t *testing.T) {
+	provider := &logStub{result: logging.LogQueryResult{Entries: []logging.LogEntry{usageEntry("m", "3", "10"), usageEntry("m", "null", "0"), usageEntry("other", "null", "9223372036854775807")}, DamagedCount: 2}}
 	m, _ := testSupervisor(t, SupervisorDeps{Logs: provider})
 	fields := map[string]string{"event": "wrong"}
 	result, err := m.QueryUsage(testContext(true), QueryUsageRequest{Query: logging.LogQuery{Fields: fields}, GroupBy: "model", First: 1, Last: 100000})
@@ -129,13 +129,13 @@ func TestUsageUnknownAndOverflowRemainNull(t *testing.T) {
 	if fields["event"] != "wrong" || provider.query.Fields["event"] != "llm_usage" || provider.category != events.LogCategoryAudit {
 		t.Fatal("usage query mutated input or failed to fix event")
 	}
-	if result.Status != operationresult.Success || result.Data.Total.Calls != 3 || result.Data.Total.PromptTokens != nil || result.Data.Total.TotalTokens != nil || result.Data.DamagedCount != 2 {
+	if result.Status != operationresult.Success || result.Data.Total.Calls != 3 || result.Data.Total.PromptTokens == nil || *result.Data.Total.PromptTokens != 3 || result.Data.Total.TotalTokens != nil || result.Data.DamagedCount != 2 {
 		t.Fatalf("totals: %+v", result)
 	}
 	if result.Data.Total.CompletionTokens == nil || *result.Data.Total.CompletionTokens != 0 {
 		t.Fatal("explicit zero became unknown")
 	}
-	if len(result.Data.Items) != 2 || result.Data.Items[0].PromptTokens != nil || result.Data.Items[0].TotalTokens == nil || *result.Data.Items[0].TotalTokens != 10 {
+	if len(result.Data.Items) != 2 || result.Data.Items[1].PromptTokens != nil || result.Data.Items[0].PromptTokens == nil || *result.Data.Items[0].PromptTokens != 3 || result.Data.Items[0].TotalTokens == nil || *result.Data.Items[0].TotalTokens != 10 {
 		t.Fatalf("buckets: %+v", result.Data.Items)
 	}
 	if result.Data.Items[1].TotalTokens == nil || *result.Data.Items[1].TotalTokens != math.MaxInt64 {

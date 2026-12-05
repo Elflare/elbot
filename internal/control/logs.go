@@ -100,19 +100,24 @@ func (m *Supervisor) QueryUsage(ctx context.Context, req QueryUsageRequest) (ope
 }
 
 type usageAccumulator struct {
-	calls   int
-	totals  [5]int64 // 顺序为 prompt、completion、total、cache、elapsed。
-	unknown [5]bool  // 任一缺失、非法值或溢出会永久令该组计数未知。
+	calls    int
+	totals   [5]int64 // 顺序为 prompt、completion、total、cache、elapsed。
+	seen     [5]bool  // 是否收到过有效值，区分零和无数据。
+	overflow [5]bool  // 该列已无法用 int64 表示总和。
 }
 
 func (b *usageAccumulator) add(values [5]json.RawMessage) {
 	b.calls++
 	for i, raw := range values {
 		value, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
-		if err != nil || value < 0 || value > math.MaxInt64-b.totals[i] {
-			b.unknown[i] = true
+		if err != nil || value < 0 {
 			continue
 		}
+		if value > math.MaxInt64-b.totals[i] {
+			b.overflow[i] = true
+			continue
+		}
+		b.seen[i] = true
 		b.totals[i] += value
 	}
 }
@@ -120,7 +125,7 @@ func (b *usageAccumulator) add(values [5]json.RawMessage) {
 func (b *usageAccumulator) result(key string) UsageBucket {
 	var values [5]*int64
 	for i, value := range b.totals {
-		if b.calls > 0 && !b.unknown[i] {
+		if b.seen[i] && !b.overflow[i] {
 			values[i] = new(value)
 		}
 	}
