@@ -1,5 +1,13 @@
 {
   "segments": {
+    "CHANGELOG.md:section:3d6a9d621ce95fa407bed16d10a89c71e0ac1cc16576e693a1ad232ea9681819": {
+      "kind": "section",
+      "source": "### Changed\n\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
+      "source_file": "CHANGELOG.md",
+      "source_hash": "0e8fa4cf6d0e8e89c601ef5ed9193b25a557a3c876376994ce35ffc0f0115afa",
+      "translation": "### Changed\n\n- `/usage` will skip missing or invalid usage.\n- `app.toml` is no longer compatible with old elnis configurations.\n\n",
+      "updated_at": 1796478849
+    },
     "CHANGELOG.md:section:a751a3c9584adfe4402981c5d1baf64171fef04985503c641f036bfb41877b3d": {
       "kind": "section",
       "source": "## 历史 change log 看 release\n",
@@ -7,19 +15,11 @@
       "source_hash": "c3d40af5ddeac78f8183d18609533887d25fed99f0da73b49af7a108cc53efa6",
       "translation": "## See releases for historical change logs\n",
       "updated_at": 1794709262
-    },
-    "CHANGELOG.md:section:ca273bdb4c5a052a8f8587774ba1d447316083e6f0c2498e32cb5ed4e3472e92": {
-      "kind": "section",
-      "source": "### Changed\n\n- app.toml不再兼容旧elnis配置\n\n",
-      "source_file": "CHANGELOG.md",
-      "source_hash": "04916ace607895fd50ccf1d179b5d8a949f409a1a7ef3f4862199f5145d34478",
-      "translation": "### Changed\n\n- app.toml is no longer compatible with old Elnis configurations\n\n",
-      "updated_at": 1796459830
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "52277f35867ba533705aa97545ee9af1d6eec89d51223fcdcc15a57871bce038",
+  "source_hash": "5e6cc6296adf9dde637f7ffaaff6231c619458cf71e7e16ef0d0d92c967cf8b2",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1796459830,
+  "updated_at": 1796478849,
   "version": 3
 }

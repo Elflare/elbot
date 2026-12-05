@@ -9,7 +9,8 @@
 
 ### Changed
 
-- app.toml is no longer compatible with old Elnis configurations
+- `/usage` will skip missing or invalid usage.
+- `app.toml` is no longer compatible with old elnis configurations.
 
 ### Fixed
 
