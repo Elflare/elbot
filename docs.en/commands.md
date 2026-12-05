@@ -153,11 +153,11 @@ Available to superadmins only.
 | `/elwisp [name] [options]` | Elnis/Elwisp event log. |
 | `/usage [options]` | Summarize token consumption from the audit log (superadmin only). |
 
-Log queries and usage statistics read current JSONL records; the body can be text or JSON. Records that cannot be parsed are counted as corrupted records; `--raw` can be used to view a limited number of raw samples.
+Log queries and usage statistics read current JSONL records; the body can be text or JSON. Unparseable records are counted as corrupted records; `--raw` can be used to view a limited number of raw samples.
 
-Options (if the "Applicable" column is omitted, it applies to all three):
+Options (if the "Applicable to" column is omitted, it applies to all three):
 
-| Option | Applicable | Description |
+| Option | Applicable to | Description |
 | --- | --- | --- |
 | `-n, --limit <n>` | log/audit/elwisp | Number of entries to return, default 5. |
 | `--days <n>` | log/audit/elwisp | Read the last n days, default 1. |
@@ -170,7 +170,7 @@ Options (if the "Applicable" column is omitted, it applies to all three):
 | `-u` / `-a` | log | Filter user / assistant events. |
 | `-s, --system` | log | Filter and show `system prompt` logs. |
 | `--hook` | log/audit | Filter records with `module=hook`. |
-| `-t` | audit | Filter tool audits for `tool_call_prepared` and `tool_call_completed`. |
+| `-t` | audit | Filter `tool_call_prepared` and `tool_call_completed` tool audits. |
 | `--run_source <source>` | audit | `foreground`, `cron`, `elnis`; can be combined with `-t` and other conditions. |
 | `--event <name>` | audit | e.g., `tool_call_completed`, `llm_usage`, `permission_denied`. |
 | `--risk <level>` | audit | Risk level. |
@@ -181,7 +181,7 @@ Options (if the "Applicable" column is omitted, it applies to all three):
 | `--mode <record\|direct\|llm>` | elwisp | Event mode. |
 | `--event-key <key>` / `--event-id <id>` | elwisp | Elnis event key / internal event ID. |
 | `--token <name>` | elwisp | Configuration name of the HTTP authentication token, does not include the token text itself. |
-| `--tag <tag>` | elwisp | Contains specified tag; can be repeated, requires all to match. |
+| `--tag <tag>` | elwisp | Contains specified tag; can be repeated, all must match. |
 | `-d, --days <n>` | usage | Summarize the last n days, default 1. |
 | `-n <x[-y]>` | usage | Summarize model calls from the x-th to the y-th most recent (inclusive), index 1–100000; omitting y only takes the x-th. Only summarizes existing calls within the range; displays `nil` if no hits. |
 | `-m, --model <name>` | usage | Model name. |
@@ -191,8 +191,8 @@ Options (if the "Applicable" column is omitted, it applies to all three):
 
 Examples: `/log -w -n 10` · `/log --system` · `/audit --event tool_call_completed --risk high` · `/audit -t --run_source cron` · `/elwisp server-watchdog --mode llm --since 2h` · `/usage --by day -d 30` · `/usage -n 2-4 -m gpt-4o`.
 
-- `/usage` aggregates from `llm_usage` events in the audit log, grouping statistics for prompt, completion, total, cache, and duration by model/day/session; unknown, illegal, or overflowing values are displayed as `null` and passed to the affected group and total items; explicit zeros are counted normally; calls with unknown usage are still counted in the number of calls; a warning is shown if corrupted records are encountered during scanning, indicating statistics may be incomplete.
-- Tool parameter logs are limited to 512 runes, and tool return log summaries are limited to 1024 runes; truncation ellipses count toward the limit (Chinese characters count as 1 rune); actual call parameters and results returned to the model are not affected by log length limits.
+- `/usage` aggregates from `llm_usage` events in the audit log, calculating prompt, completion, total, cache, and duration grouped by model/day/session; missing and invalid values are skipped.
+- Tool parameter logs are limited to 512 runes, and tool return log summaries are limited to 1024 runes; truncation ellipses are counted towards the limit (Chinese characters count as 1 rune); actual call parameters and results returned to the model are not affected by log length limits.
 
 ## High-risk Tool Confirmation
 
