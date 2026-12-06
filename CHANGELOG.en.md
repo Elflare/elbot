@@ -14,5 +14,7 @@
 
 ### Fixed
 
+- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.
+
 
 ## See releases for historical change logs

@@ -8,6 +8,14 @@
       "translation": "### Changed\n\n- `/usage` will skip missing or invalid usage.\n- `app.toml` is no longer compatible with old elnis configurations.\n\n",
       "updated_at": 1796478849
     },
+    "CHANGELOG.md:section:7e30fecd7308185a371abefbffcc5e1bcc5490988571f74c0ab729e6e011766e": {
+      "kind": "section",
+      "source": "### Fixed\n\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n\n",
+      "source_file": "CHANGELOG.md",
+      "source_hash": "506206b9c92dac3dfb7ca7d76d4562f97f44bcc02a88936a002a0bb284b816b5",
+      "translation": "### Fixed\n\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.\n\n\n",
+      "updated_at": 1796569661
+    },
     "CHANGELOG.md:section:a751a3c9584adfe4402981c5d1baf64171fef04985503c641f036bfb41877b3d": {
       "kind": "section",
       "source": "## 历史 change log 看 release\n",
@@ -18,8 +26,8 @@
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "5e6cc6296adf9dde637f7ffaaff6231c619458cf71e7e16ef0d0d92c967cf8b2",
+  "source_hash": "6235e3940198a6ff0d57f5d7b5010063dd844d0261d4391961a2461476d32bd8",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1796478849,
+  "updated_at": 1796569661,
   "version": 3
 }
