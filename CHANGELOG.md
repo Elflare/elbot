@@ -12,5 +12,7 @@
 
 ### Fixed
 
+- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。
+
 
 ## 历史 change log 看 release

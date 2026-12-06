@@ -44,6 +44,11 @@ type NotificationReceiver interface {
 
 type notificationSendKey struct{} // 内部通知不进入聊天历史。
 
+// IsNotificationSend reports whether ctx belongs to an internal notification delivery.
+func IsNotificationSend(ctx context.Context) bool {
+	return ctx.Value(notificationSendKey{}) != nil
+}
+
 // ConnectNotifications 将通知交给发送端，连接由根部持有和释放。
 func ConnectNotifications(s *signal.Signal[events.Notification, signal.Empty], sender delivery.MessageSender) (*signal.Connection, error) {
 	return s.Observe(func(ctx context.Context, n events.Notification) {

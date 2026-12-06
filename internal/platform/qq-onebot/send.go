@@ -147,6 +147,8 @@ func sendText(ctx context.Context, transport *Transport, t target, text string) 
 				"content": []Segment{{Type: "text", Data: map[string]any{"text": page}}},
 			}})
 		}
+	} else if platformshare.IsNotificationSend(ctx) {
+		return sendSegments(ctx, transport, t, []Segment{{Type: "text", Data: map[string]any{"text": text}}})
 	}
 	var id string
 	var err error
