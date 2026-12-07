@@ -424,6 +424,12 @@ CREATE TRIGGER release_native_seed_media AFTER DELETE ON native_seeds BEGIN
  DELETE FROM media_references WHERE owner_type='native_seed' AND owner_id=OLD.id;
 END;
 
+CREATE TABLE message_native_content (
+    message_id TEXT NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+    protocol TEXT NOT NULL,
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json))
+);
+
 INSERT INTO schema_migrations(version, name, applied_at)
 SELECT column1, column2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM (VALUES
@@ -458,7 +464,8 @@ FROM (VALUES
     (29, 'shared_id_sequences'),
     (30, 'remove_unused_record_ids'),
     (31, 'structured_identity'),
-    (32, 'structured_message_content')
+    (32, 'structured_message_content'),
+    (33, 'message_native_content')
 );
 `
 

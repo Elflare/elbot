@@ -144,7 +144,7 @@ Provider 写在 `providers.toml`：
 
 ```toml
 [providers.deepseek]
-api_mode = "chat"                  # 可选：chat / response，省略为 chat
+api_mode = "chat"                  # 可选：chat / response / gemini，省略为 chat
 base_url = "https://api.deepseek.com"
 api_key_env = "DEEPSEEK_API_KEY"
 proxy = ""                          # 可选，HTTP/SOCKS5 代理地址
@@ -165,7 +165,7 @@ default_context_window = 256000
 
 | 字段 | 说明 |
 | --- | --- |
-| `api_mode` | `chat`（默认）或 `response`，分别对应 Chat Completions 与 Responses API。 |
+| `api_mode` | `chat`（默认）、`response`、`gemini`，分别对应 Chat Completions、Responses 与 Gemini Developer API。 |
 | `base_url` | Provider API 基础地址。 |
 | `api_key_env` | 指向环境变量名（推荐用此方式保存密钥）。 |
 | `proxy` | 支持 `http://` 与 `socks5://`；省略或留空时直连，**不继承**进程的 `HTTP_PROXY` / `HTTPS_PROXY`。同时作用于模型列表和聊天请求。 |
@@ -197,8 +197,9 @@ extra_payload = { store = false, reasoning = { effort = "medium" } }
 | --- | --- |
 | Chat | 任意 Chat 厂商 |
 | Responses | 同一节点下的 Responses 模型 |
+| Gemini | 同一节点下的 Gemini 模型 |
 
-跨协议或跨 Responses 厂商需新建会话。同一节点 `base_url` 变化时，Responses 用完整本地原生材料重建链。
+跨协议，或跨 Responses／Gemini 厂商时，需新建会话。同一节点 `base_url` 变化时，Responses 用完整本地原生材料重建链。
 
 ## 内置 Web 工具配置
 

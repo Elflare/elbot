@@ -41,8 +41,8 @@ func (c *Config) ValidateProviders() []Issue {
 			issues = append(issues, Issue{Field: []string{"providers", name, "base_url"}, Level: LevelError, Message: "base_url 不能为空。"})
 		}
 		mode := provider.EffectiveAPIMode()
-		if mode != "chat" && mode != "response" {
-			issues = append(issues, Issue{Field: []string{"providers", name, "api_mode"}, Level: LevelError, Message: "api_mode 必须为 chat 或 response，当前为 " + mode + "。"})
+		if mode != "chat" && mode != "response" && mode != "gemini" {
+			issues = append(issues, Issue{Field: []string{"providers", name, "api_mode"}, Level: LevelError, Message: "api_mode 必须为 chat、response 或 gemini，当前为 " + mode + "。"})
 		}
 		if mode != "response" {
 			continue

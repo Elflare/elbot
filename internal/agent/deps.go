@@ -4,6 +4,7 @@ import (
 	"context"
 	"elbot/internal/contextmgr"
 	"elbot/internal/session"
+	"encoding/json"
 	"time"
 
 	"elbot/internal/command"
@@ -90,6 +91,7 @@ type Store interface {
 	session.Store
 	contextmgr.Store
 	storage.DialogueRepository
+	LoadMessageNativeContent(context.Context, llm.APIType, []string) (map[string]json.RawMessage, error)
 	GetMedia(ctx context.Context, id string) (*storage.Media, error)
 	FindOutputs(ctx context.Context, platform string, conversationKind contextinfo.ChatType, scopeID string, messageID string, now time.Time) ([]storage.MediaOutput, error)
 	UsageBySession(ctx context.Context, sessionID string) ([]storage.ToolUsageSummary, error)

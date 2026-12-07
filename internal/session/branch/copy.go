@@ -312,6 +312,7 @@ func (s *Service) copySession(ctx context.Context, request storage.SessionMateri
 		copied.ParentMessageID, copied.ReplyToMessageID, copied.ReplyToPlatformMessageID = "", "", ""
 		request.Messages = append(request.Messages, &copied)
 	}
+	request.CopiedMessageIDs = ids
 	request.ToolCallRecords = make([]storage.ToolCallRecord, len(toolCalls))
 	for i, record := range toolCalls {
 		record.SessionID = request.Session.ID

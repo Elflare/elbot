@@ -107,24 +107,25 @@ type toolCommitter struct {
 	inputs []storage.NativeInput
 }
 
-func (c *toolCommitter) Begin(batch *storage.ToolBatch) (storage.NativeCommit, error) {
-	s := c.state
+func (c *toolCommitter) Begin(commit *storage.DialogueCommit) error {
+	s, batch := c.state, commit.ToolBatch
 	native := s.advance(batch.Call.ID)
 	for i, call := range s.calls {
 		slot := batch.Results[i]
 		input, err := queuedInput(s.Session.ID, slot.ID, s.exchange.ID, call.ID, llm.TextSegments(slot.Content))
 		if err != nil {
-			return storage.NativeCommit{}, err
+			return err
 		}
 		input.CreatedAt = batch.Call.CreatedAt
 		c.inputs = append(c.inputs, input)
 		c.calls = append(c.calls, storage.NativeCall{ExchangeID: s.exchange.ID, CallID: call.ID, Name: call.Name, Arguments: call.Arguments, Ordinal: i, Status: "pending", ResultInputID: input.ID})
 	}
 	native.Inputs, native.Calls = c.inputs, c.calls
-	return native, nil
+	commit.Native = &native
+	return nil
 }
 
-func (c *toolCommitter) Committed(native storage.NativeCommit) { c.state.committed(native) }
+func (c *toolCommitter) Committed(commit storage.DialogueCommit) { c.state.committed(*commit.Native) }
 
 func (c *toolCommitter) Prepared(ctx context.Context, index int, call llm.ToolCallRequest) error {
 	if index < 0 || index >= len(c.calls) || call.ID != c.calls[index].CallID || call.Name != c.calls[index].Name || call.Arguments != c.calls[index].Arguments {
@@ -133,12 +134,12 @@ func (c *toolCommitter) Prepared(ctx context.Context, index int, call llm.ToolCa
 	}
 	return nil
 }
-func (c *toolCommitter) Result(index int, segments []llm.MessageSegment, update *storage.ToolResultCommit) (storage.NativeCommit, error) {
+func (c *toolCommitter) Result(index int, segments []llm.MessageSegment, update *storage.ToolResultCommit) (*storage.NativeCommit, error) {
 	s := c.state
 	call := c.calls[index]
 	input, err := queuedInput(s.Session.ID, update.Result.ID, s.exchange.ID, call.CallID, segments)
 	if err != nil {
-		return storage.NativeCommit{}, err
+		return nil, err
 	}
 	call.Status = "completed"
 	input.ID, input.CreatedAt = c.inputs[index].ID, c.inputs[index].CreatedAt
@@ -148,7 +149,7 @@ func (c *toolCommitter) Result(index int, segments []llm.MessageSegment, update 
 		snapshot.ID, snapshot.MessageID, snapshot.CreatedAt = storage.NewID(), update.Call.ID, update.Call.CreatedAt
 		native.Snapshot = &snapshot
 	}
-	return native, nil
+	return &native, nil
 }
 
 // closeInterruptedCalls supplies the native part of the interrupted batch write.

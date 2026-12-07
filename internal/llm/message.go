@@ -30,6 +30,8 @@ type MessageSegment struct {
 
 // LLMMessage represents a single message in a chat conversation.
 type LLMMessage struct {
+	// MessageID is the local history identity, never part of a provider request.
+	MessageID  string `json:"-"`
 	Role       MessageRole
 	Segments   []MessageSegment
 	Name       string

@@ -107,7 +107,7 @@ func validateDefinition(definition toolshare.ToolDefinition) (toolshare.ToolDefi
 		}
 	}
 	for _, apiType := range info.APITypes {
-		if apiType != llm.APITypeChat && apiType != llm.APITypeResponse {
+		if apiType != llm.APITypeChat && apiType != llm.APITypeResponse && apiType != llm.APITypeGemini {
 			return definition, fmt.Errorf("tool %q has invalid API type %q", info.Name, apiType)
 		}
 	}

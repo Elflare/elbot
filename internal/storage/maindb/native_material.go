@@ -85,6 +85,14 @@ func (r *Store) CreateMaterial(ctx context.Context, req SessionMaterialCreate) e
 			return err
 		}
 	}
+	if len(req.CopiedMessageIDs) != 0 {
+		ids, _ := json.Marshal(req.CopiedMessageIDs)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO message_native_content(message_id,protocol,payload_json)
+SELECT mapping.value, content.protocol, content.payload_json
+FROM json_each(?) AS mapping JOIN message_native_content AS content ON content.message_id = mapping.key`, string(ids)); err != nil {
+			return err
+		}
+	}
 	for i := range req.ToolCallRecords {
 		record := &req.ToolCallRecords[i]
 		if record.SessionID != req.Session.ID {

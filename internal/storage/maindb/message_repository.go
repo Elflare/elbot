@@ -33,6 +33,35 @@ type Message struct {
 	CreatedAt                time.Time
 }
 
+// MessageNativeContent is opaque protocol material attached to one assistant message.
+type MessageNativeContent struct {
+	MessageID string
+	Protocol  llm.APIType
+	Payload   json.RawMessage
+}
+
+func (r *Store) LoadMessageNativeContent(ctx context.Context, protocol llm.APIType, ids []string) (map[string]json.RawMessage, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	encoded, _ := json.Marshal(ids)
+	rows, err := r.db.QueryContext(ctx, `SELECT message_id, payload_json FROM message_native_content
+WHERE protocol = ? AND message_id IN (SELECT value FROM json_each(?))`, protocol, string(encoded))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]json.RawMessage)
+	for rows.Next() {
+		var id, payload string
+		if err := rows.Scan(&id, &payload); err != nil {
+			return nil, err
+		}
+		out[id] = json.RawMessage(payload)
+	}
+	return out, rows.Err()
+}
+
 type ContextSummary struct {
 	ID            string
 	SessionID     string

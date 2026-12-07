@@ -14,6 +14,7 @@ import (
 	agentconfirmation "elbot/internal/agent/confirmation"
 	"elbot/internal/agent/dialogue"
 	agentexecution "elbot/internal/agent/execution"
+	geminiroute "elbot/internal/agent/gemini"
 	agenthooks "elbot/internal/agent/hooks"
 	agentinput "elbot/internal/agent/input"
 	agentoutput "elbot/internal/agent/output"
@@ -139,6 +140,7 @@ func NewSupervisor(ctx context.Context, cfg *config.Config, deps SupervisorDeps)
 		Preparer: runner.Preparer, Messages: runner.Messages,
 	}, &responseroute.Compactor{View: view, System: runner.System, Identity: identity})
 	bindProtocolRoutes(m.routes, chat, response)
+	m.routes.Register(routes.Binding{APIType: llm.APITypeGemini, Protocol: geminiroute.NewLoop(runner.Preparer, deps.Store, runner.Messages.Committer("append_assistant_message")), Compactor: chat.Compactor(), Material: session.DisplayMaterial{}})
 	execution := agentexecution.NewExecutionCoordinator(ctx, agentexecution.ExecutionCoordinatorDeps{
 		AppendConfirmation: delivery.Confirmation{Actions: agentconfirmation.AppendConfirmationActions(commandText)},
 		AppendWait:         policy,

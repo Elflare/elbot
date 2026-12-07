@@ -35,7 +35,7 @@ func (t ViewImageTool) Definition() toolshare.ToolDefinition {
 func viewImageBuilder() *toolshare.Builder {
 	return toolshare.NewBuilder("view_image").
 		Description("看图；source ⊻ message_id；source⇒禁传media_index。当前上下文已可见则无需重复调用。").
-		APITypes(llm.APITypeResponse).Risk(toolshare.RiskLow).Tags("chat", "files").
+		APITypes(llm.APITypeResponse, llm.APITypeGemini).Risk(toolshare.RiskLow).Tags("chat", "files").
 		String("source", "media ID / HTTP(S) / 本地路径 / file URI。").
 		StringArray("message_id", "当前聊天的历史消息短号，如 h8121，h 可省略。")
 }

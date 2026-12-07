@@ -221,7 +221,7 @@ func MessageFromStorage(row storage.Message) (llm.LLMMessage, error) {
 	if err != nil {
 		return llm.LLMMessage{}, fmt.Errorf("message %s segments: %w", row.ID, err)
 	}
-	message := llm.LLMMessage{Role: row.Role, ToolCallID: row.ToolCallID}
+	message := llm.LLMMessage{MessageID: row.ID, Role: row.Role, ToolCallID: row.ToolCallID}
 	text := row.Content
 	switch row.Role {
 	case llm.RoleAssistant:
@@ -332,8 +332,8 @@ type CallObservation interface {
 
 // ToolTranscriptCommitter supplies native additions; Dialogue writes the transaction.
 type ToolTranscriptCommitter interface {
-	Begin(*storage.ToolBatch) (storage.NativeCommit, error)
-	Committed(storage.NativeCommit) // Update the cursor only after the batch transaction succeeds.
+	Begin(*storage.DialogueCommit) error // Only supplies message content or a checkpoint delta.
+	Committed(storage.DialogueCommit)    // Update replay state only after the batch transaction succeeds.
 	Prepared(context.Context, int, llm.ToolCallRequest) error
-	Result(int, []llm.MessageSegment, *storage.ToolResultCommit) (storage.NativeCommit, error)
+	Result(int, []llm.MessageSegment, *storage.ToolResultCommit) (*storage.NativeCommit, error)
 }

@@ -716,4 +716,11 @@ UPDATE messages SET
  END
 WHERE CASE WHEN json_valid(metadata) THEN json_type(metadata)='object' ELSE 0 END;
 `},
+	{version: 33, name: "message_native_content", sql: `
+CREATE TABLE message_native_content (
+    message_id TEXT NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+    protocol TEXT NOT NULL,
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json))
+);
+`},
 }

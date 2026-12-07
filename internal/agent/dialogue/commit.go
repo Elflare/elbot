@@ -124,17 +124,15 @@ func (c *ToolTranscriptCommitter) Begin(ctx context.Context, head *storage.Messa
 	c.results = batch.Results
 	commit := storage.DialogueCommit{SessionID: head.SessionID, ToolBatch: batch}
 	if c.Native != nil {
-		native, err := c.Native.Begin(batch)
-		if err != nil {
+		if err := c.Native.Begin(&commit); err != nil {
 			return err
 		}
-		commit.Native = &native
 	}
 	if err := c.Messages.Commit(ctx, commit, "begin_tool_transcript"); err != nil {
 		return err
 	}
-	if commit.Native != nil {
-		c.Native.Committed(*commit.Native)
+	if c.Native != nil {
+		c.Native.Committed(commit)
 	}
 	return nil
 }
@@ -179,7 +177,7 @@ func (c *ToolTranscriptCommitter) Result(ctx context.Context, index int, call ll
 		if err != nil {
 			return err
 		}
-		commit.Native = &native
+		commit.Native = native
 	}
 	if err := c.Messages.Commit(ctx, commit, "save_tool_result"); err != nil {
 		return err

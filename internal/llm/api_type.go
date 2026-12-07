@@ -6,4 +6,5 @@ type APIType string
 const (
 	APITypeChat     APIType = "chat"
 	APITypeResponse APIType = "response"
+	APITypeGemini   APIType = "gemini"
 )

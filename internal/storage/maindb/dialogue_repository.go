@@ -104,7 +104,8 @@ type NativeWindowRecords struct {
 type SessionMaterialCreate struct {
 	Session              *Session
 	Messages             []*Message
-	ToolCallRecords      []ToolCallRecord // 复制的调用记录，与新 Session 一并原子提交。
+	ToolCallRecords      []ToolCallRecord  // 复制的调用记录，与新 Session 一并原子提交。
+	CopiedMessageIDs     map[string]string // Source to destination IDs for materialized copies.
 	Seed                 *NativeSeed
 	SourceSessionID      string
 	ExpectedCheckpointID string
@@ -118,6 +119,8 @@ type DialogueCommit struct {
 	ToolBatch       *ToolBatch
 	ToolResult      *ToolResultCommit
 	Native          *NativeCommit
+	// MessageContent belongs to a new assistant message, independently of any checkpoint.
+	MessageContent *MessageNativeContent
 	// PlatformMessageMaps are committed atomically with messages and native state.
 	PlatformMessageMaps []PlatformMessageMap
 	// MediaReferences retain tool arguments in the same transaction as their calls/results.
@@ -167,6 +170,8 @@ func (r *Store) CommitDialogue(ctx context.Context, commit DialogueCommit) error
 	if err := validateToolBatch(commit); err != nil {
 		return err
 	}
+	content := commit.MessageContent
+	var attached bool
 	for _, message := range commit.MessageRows() {
 		if message == nil || message.SessionID != commit.SessionID {
 			return fmt.Errorf("dialogue message session mismatch")
@@ -174,6 +179,15 @@ func (r *Store) CommitDialogue(ctx context.Context, commit DialogueCommit) error
 		if err := appendMessageTx(ctx, tx, message); err != nil {
 			return err
 		}
+		if content != nil && content.MessageID == message.ID && message.Role == "assistant" {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO message_native_content(message_id,protocol,payload_json) VALUES(?,?,?)`, content.MessageID, content.Protocol, string(content.Payload)); err != nil {
+				return err
+			}
+			attached = true
+		}
+	}
+	if content != nil && !attached {
+		return fmt.Errorf("native content has no matching new assistant message")
 	}
 	if commit.ToolResult != nil {
 		if err := commitToolResult(ctx, tx, commit, fields); err != nil {

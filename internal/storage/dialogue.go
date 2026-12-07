@@ -14,6 +14,7 @@ type (
 	ToolBatch             = maindb.ToolBatch
 	ToolResultCommit      = maindb.ToolResultCommit
 	NativeCommit          = maindb.NativeCommit
+	MessageNativeContent  = maindb.MessageNativeContent
 	NativeSeed            = maindb.NativeSeed
 	NativeWindowRecords   = maindb.NativeWindowRecords
 	SessionMaterialCreate = maindb.SessionMaterialCreate
