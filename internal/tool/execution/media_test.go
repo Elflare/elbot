@@ -102,7 +102,7 @@ func TestRunValidatesExactMediaArguments(t *testing.T) {
 	}
 }
 
-func TestRunRejectsMissingMediaBeforeExecution(t *testing.T) {
+func TestRunDoesNotInterpretOrdinaryArgumentsAsMedia(t *testing.T) {
 	ctx := context.Background()
 	store, err := testutil.OpenStore(ctx, filepath.Join(t.TempDir(), "store.db"))
 	if err != nil {
@@ -121,9 +121,9 @@ func TestRunRejectsMissingMediaBeforeExecution(t *testing.T) {
 	committer := &testToolCommitter{}
 	result := manager.Run(ctx, &runnerTestDeps{}, toolshare.RunRequest{Committer: committer,
 		Session: missingSession, Actor: contextinfo.Actor{Role: contextinfo.RoleSuperadmin},
-		Calls: []llm.ToolCallRequest{{ID: "call-2", Name: recorder.Name(), Arguments: `{"media":"` + missingID + `"}`}},
+		Calls: []llm.ToolCallRequest{{ID: "call-2", Name: recorder.Name(), Arguments: `{"text":"` + missingID + `"}`}},
 	})
-	if result.Err != nil || recorder.received != "" || len(committer.messages) != 1 || llm.SegmentsContentText(committer.messages[0].Segments) != "media unavailable" {
+	if result.Err != nil || recorder.received != `{"text":"`+missingID+`"}` || len(committer.messages) != 1 || llm.SegmentsContentText(committer.messages[0].Segments) != "ok" {
 		t.Fatalf("missing media execution = %q, result = %+v, messages = %#v", recorder.received, result, committer.messages)
 	}
 }

@@ -123,8 +123,6 @@ type DialogueCommit struct {
 	MessageContent *MessageNativeContent
 	// PlatformMessageMaps are committed atomically with messages and native state.
 	PlatformMessageMaps []PlatformMessageMap
-	// MediaReferences retain tool arguments in the same transaction as their calls/results.
-	MediaReferences []MediaReference
 }
 
 func (c DialogueCommit) MessageRows() []*Message {
@@ -347,11 +345,6 @@ func (r *Store) CommitDialogue(ctx context.Context, commit DialogueCommit) error
 	}
 	for _, mapping := range commit.PlatformMessageMaps {
 		if err := mapPlatformMessage(ctx, tx, mapping); err != nil {
-			return err
-		}
-	}
-	for _, reference := range commit.MediaReferences {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO media_references(media_id,owner_type,owner_id,purpose,session_id,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING`, reference.MediaID, reference.OwnerType, reference.OwnerID, reference.Purpose, commit.SessionID, share.FormatTime(reference.CreatedAt)); err != nil {
 			return err
 		}
 	}

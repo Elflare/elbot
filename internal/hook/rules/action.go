@@ -212,7 +212,7 @@ func makeOutputs(action Action, event share.Event, state state) ([]delivery.Outp
 	if strings.TrimSpace(target.Platform) == "" && event.Point == share.PointPlatformConnected {
 		target.Platform = event.Chat.Platform
 	}
-	quick := SegmentSpec{Kind: action.Kind, Text: action.Text, URL: action.URL, Path: action.Path, Base64: action.Base64, Name: action.Name, MIMEType: action.MIMEType, UserID: action.UserID, MessageID: action.MessageID, EmoticonID: action.EmoticonID}
+	quick := SegmentSpec{Kind: action.Kind, Text: action.Text, MediaID: action.MediaID, URL: action.URL, Path: action.Path, Base64: action.Base64, Name: action.Name, MIMEType: action.MIMEType, UserID: action.UserID, MessageID: action.MessageID, EmoticonID: action.EmoticonID}
 	if len(action.Outputs) > 0 && quick != (SegmentSpec{}) {
 		return nil, fmt.Errorf("send action cannot combine outputs with quick output fields")
 	}
@@ -223,7 +223,7 @@ func makeOutputs(action Action, event share.Event, state state) ([]delivery.Outp
 	rendered := make([]SegmentSpec, 0, len(specs))
 	for _, seg := range specs {
 		rendered = append(rendered, SegmentSpec{
-			Kind: render(seg.Kind, event, state), Text: render(seg.Text, event, state), URL: render(seg.URL, event, state), Path: render(seg.Path, event, state),
+			Kind: render(seg.Kind, event, state), Text: render(seg.Text, event, state), MediaID: render(seg.MediaID, event, state), URL: render(seg.URL, event, state), Path: render(seg.Path, event, state),
 			Base64: render(seg.Base64, event, state), Name: render(seg.Name, event, state), MIMEType: render(seg.MIMEType, event, state),
 			UserID: render(seg.UserID, event, state), MessageID: render(seg.MessageID, event, state), EmoticonID: render(seg.EmoticonID, event, state),
 		})

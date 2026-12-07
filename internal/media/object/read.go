@@ -23,17 +23,17 @@ func closeMediaReader(ctx context.Context, reader io.Closer) {
 // Info 取得通用信息快照，不读取内容或增加引用。
 func (m *Manager) Info(ctx context.Context, id string) (operationresult.Result[share.MediaInfo], error) {
 	if !share.ValidID(id) {
-		return operationresult.Result[share.MediaInfo]{Status: operationresult.InvalidArguments, Message: "invalid media ID"}, nil
+		return operationresult.Result[share.MediaInfo]{Status: operationresult.InvalidArguments, Message: fmt.Sprintf("invalid media ID: %q", id)}, nil
 	}
 	item, err := m.media.GetMedia(ctx, id)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
-			return operationresult.Result[share.MediaInfo]{Status: operationresult.NotFound, Message: "media unavailable"}, nil
+			return operationresult.Result[share.MediaInfo]{Status: operationresult.NotFound, Message: fmt.Sprintf("media ID %q not found or unavailable", id)}, nil
 		}
 		return operationresult.Result[share.MediaInfo]{}, err
 	}
 	if item.Deleting {
-		return operationresult.Result[share.MediaInfo]{Status: operationresult.NotFound, Message: "media unavailable"}, nil
+		return operationresult.Result[share.MediaInfo]{Status: operationresult.NotFound, Message: fmt.Sprintf("media ID %q not found or unavailable", id)}, nil
 	}
 	return operationresult.Result[share.MediaInfo]{Status: operationresult.Success, Data: mediaInfo(item)}, nil
 }

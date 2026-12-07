@@ -32,7 +32,7 @@ func validateMediaSegment(seg Segment, maxBytes int64) (delivery.Output, error) 
 	out := delivery.Output{Kind: delivery.Kind(seg.Kind), Text: seg.Text, Name: seg.Name, Source: delivery.Source{MIMEType: seg.MIMEType}}
 	switch seg.Kind {
 	case SegmentKindText:
-		if seg.URL != "" {
+		if seg.URL != "" || seg.MediaID != "" {
 			return delivery.Output{}, fmt.Errorf("text segment cannot contain media")
 		}
 		return out, nil
@@ -41,16 +41,21 @@ func validateMediaSegment(seg Segment, maxBytes int64) (delivery.Output, error) 
 		return delivery.Output{}, fmt.Errorf("unsupported segment kind %q", seg.Kind)
 	}
 	value := strings.TrimSpace(seg.URL)
+	if (seg.MediaID != "") == (value != "") {
+		return delivery.Output{}, fmt.Errorf("image/file segment must provide exactly one of media or url")
+	}
+	if seg.MediaID != "" {
+		if !media.ValidID(seg.MediaID) {
+			return delivery.Output{}, fmt.Errorf("invalid media ID: %q", seg.MediaID)
+		}
+		out.Source.MediaID = seg.MediaID
+		return out, nil
+	}
 	parsed, err := url.Parse(value)
 	if err != nil {
 		return delivery.Output{}, fmt.Errorf("invalid media URL")
 	}
 	switch strings.ToLower(parsed.Scheme) {
-	case "media":
-		if !media.ValidID(value) {
-			return delivery.Output{}, fmt.Errorf("invalid media ID")
-		}
-		out.Source.MediaID = value
 	case "http", "https":
 		if parsed.Host == "" {
 			return delivery.Output{}, fmt.Errorf("media URL requires a host")
@@ -78,7 +83,7 @@ func validateMediaSegment(seg Segment, maxBytes int64) (delivery.Output, error) 
 		}
 		out.Source.MIMEType, out.Source.Data = mimeType, data
 	default:
-		return delivery.Output{}, fmt.Errorf("media source must be a media ID, HTTP(S) URL or base64 data URL")
+		return delivery.Output{}, fmt.Errorf("url must be an HTTP(S) URL or base64 data URL")
 	}
 	return out, nil
 }

@@ -46,7 +46,7 @@ projects = {"Go": "go.dev", "Python": "blog.python.org"}
 news = await gather(*(web_search(query=f"{name} release", include_domains=[site], time_range="week", max_results=3) for name, site in projects.items()))#函数名即为已发现工具，不用声明直接使用
 report = "\n\n".join(f"## {name}\n{text}" for name, text in zip(projects, news))
 Path("weekly.md").write_text(report, encoding="utf-8")
-print(await send_file(source="weekly.md"))`).
+print(await send_file(path="weekly.md"))`).
 		Risk(share.RiskHigh).
 		SuperadminOnly().
 		ForegroundOnly().

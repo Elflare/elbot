@@ -13,10 +13,19 @@ import (
 )
 
 type reportJSON struct {
-	Completed      bool                 `json:"completed"`
-	NeedReport     bool                 `json:"need_report"`
-	Report         string               `json:"report"`
-	ReportSegments []llm.MessageSegment `json:"report_segments,omitempty"`
+	Completed      bool            `json:"completed"`
+	NeedReport     bool            `json:"need_report"`
+	Report         string          `json:"report"`
+	ReportSegments []reportSegment `json:"report_segments,omitempty"`
+}
+
+type reportSegment struct {
+	Type     llm.MessageSegmentType `json:"type"`
+	URL      string                 `json:"url,omitempty"`
+	Path     string                 `json:"path,omitempty"`
+	MediaID  string                 `json:"media,omitempty"`
+	Name     string                 `json:"name,omitempty"`
+	MIMEType string                 `json:"mime_type,omitempty"`
 }
 
 func ParseJSONResult(text string) (JSONResult, error) {
@@ -41,53 +50,49 @@ func ParseJSONResult(text string) (JSONResult, error) {
 			return JSONResult{}, fmt.Errorf("report segment %d: unsupported type %q", i, segment.Type)
 		}
 		out := delivery.Output{Kind: kind, Name: segment.Name, Source: delivery.Source{MIMEType: segment.MIMEType}}
-		value := strings.TrimSpace(segment.URL)
-		if segment.MediaID != "" {
-			if value != "" || !media.ValidID(segment.MediaID) {
-				return JSONResult{}, fmt.Errorf("report segment %d: invalid or mixed media source", i)
+		path, address := strings.TrimSpace(segment.Path), strings.TrimSpace(segment.URL)
+		count := 0
+		for _, v := range []string{segment.MediaID, path, address} {
+			if v != "" {
+				count++
+			}
+		}
+		if count != 1 {
+			return JSONResult{}, fmt.Errorf("report segment %d: exactly one of media, path or url is required", i)
+		}
+		switch {
+		case segment.MediaID != "":
+			if !media.ValidID(segment.MediaID) {
+				return JSONResult{}, fmt.Errorf("report segment %d: invalid media ID: %q", i, segment.MediaID)
 			}
 			out.Source.MediaID = segment.MediaID
-		} else if path, err := workspace.NormalizeRestrictedPath(value); err == nil {
-			out.Source.Path = path
-		} else {
-			u, err := url.Parse(value)
+		case path != "":
+			path, err := workspace.NormalizeRestrictedPath(path)
 			if err != nil {
-				return JSONResult{}, fmt.Errorf("report segment %d: invalid source", i)
+				return JSONResult{}, fmt.Errorf("report segment %d: invalid local path: %w", i, err)
 			}
-			switch strings.ToLower(u.Scheme) {
-			case "media":
-				if !media.ValidID(value) {
-					return JSONResult{}, fmt.Errorf("report segment %d: invalid media ID", i)
-				}
-				out.Source.MediaID = value
-			case "http", "https":
-				if u.Host == "" {
-					return JSONResult{}, fmt.Errorf("report segment %d: URL requires a host", i)
-				}
-				u.Scheme = strings.ToLower(u.Scheme)
-				out.Source.URL = u.String()
-			case "":
-				return JSONResult{}, fmt.Errorf("report segment %d: invalid local path", i)
-			default:
-				return JSONResult{}, fmt.Errorf("report segment %d: unsupported source scheme %q", i, u.Scheme)
+			out.Source.Path = path
+		case address != "":
+			u, err := url.Parse(address)
+			if err != nil || u.Host == "" {
+				return JSONResult{}, fmt.Errorf("report segment %d: url must be an absolute HTTP(S) URL", i)
 			}
+			u.Scheme = strings.ToLower(u.Scheme)
+			if u.Scheme != "http" && u.Scheme != "https" {
+				return JSONResult{}, fmt.Errorf("report segment %d: url must be an absolute HTTP(S) URL", i)
+			}
+			out.Source.URL = u.String()
 		}
 		result.ReportSegments = append(result.ReportSegments, out)
 	}
 	return result, nil
 }
 
-// MarshalJSON 只输出既有外部协议字段，不暴露内部发送结构。
+// MarshalJSON 保留来源字段，不暴露内部发送结构。
 func (r JSONResult) MarshalJSON() ([]byte, error) {
-	segments := make([]llm.MessageSegment, 0, len(r.ReportSegments))
+	segments := make([]reportSegment, 0, len(r.ReportSegments))
 	for _, out := range r.ReportSegments {
-		segment := llm.MessageSegment{Type: llm.MessageSegmentType(out.Kind), Name: out.Name, MIMEType: out.Source.MIMEType, MediaID: out.Source.MediaID}
-		if out.Source.URL != "" {
-			segment.URL = out.Source.URL
-		} else {
-			segment.URL = out.Source.Path
-		}
-		segments = append(segments, segment)
+		segments = append(segments, reportSegment{Type: llm.MessageSegmentType(out.Kind), Name: out.Name, MIMEType: out.Source.MIMEType, MediaID: out.Source.MediaID, Path: out.Source.Path, URL: out.Source.URL})
 	}
 	return json.Marshal(reportJSON{
 		Completed: r.Completed, NeedReport: r.NeedReport, Report: r.Report, ReportSegments: segments,
@@ -95,5 +100,5 @@ func (r JSONResult) MarshalJSON() ([]byte, error) {
 }
 
 func DefaultJSONRetryPrompt() string {
-	return "格式错误。只输出严格 JSON：{\"completed\":true,\"need_report\":false,\"report\":\"\",\"report_segments\":[]}。need_report 表示是否需要向目标平台汇报；成功、失败或阻塞都可以请求汇报。report_segments 可选，url 使用工作目录内的相对路径或直接使用 HTTP(S) URL；远程 URL 不会下载。后台任务的本地附件路径必须基于任务工作目录，使用相对路径；不得使用绝对路径、~、冒号或 .. 路径段。"
+	return "格式错误。只输出严格 JSON：{\"completed\":true,\"need_report\":false,\"report\":\"\",\"report_segments\":[]}。need_report 表示是否需要向目标平台汇报；成功、失败或阻塞都可以请求汇报。report_segments 可选，path（相对路径）、url（HTTP(S) URL）、media（已有媒体 ID）三选一；远程 URL 不会下载。后台任务的本地附件路径必须基于任务工作目录，使用相对路径；不得使用绝对路径、~、冒号或 .. 路径段。"
 }

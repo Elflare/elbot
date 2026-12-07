@@ -176,7 +176,7 @@ func TestExecHelperProcess(t *testing.T) {
 				}
 			}
 		}
-		writeProtocolTestResult(map[string]any{"status": "completed", "message": map[string]any{"segments": []map[string]any{{"type": "image", "url": id}}}, "outputs": []map[string]any{{"kind": "image", "path": id}}})
+		writeProtocolTestResult(map[string]any{"status": "completed", "message": map[string]any{"segments": []map[string]any{{"type": "image", "media": id}}}, "outputs": []map[string]any{{"kind": "image", "media": id}}})
 	case "shared-state":
 		reader := bufio.NewReader(os.Stdin)
 		getResult, err := execHelperHostRequest(reader, "plugin:get", "shared.get", map[string]any{"key": "worker-data"})

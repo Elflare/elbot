@@ -25,7 +25,7 @@ func TestSendFileAssessRiskExternalPath(t *testing.T) {
 	if err := os.WriteFile(path, []byte("report"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	args, _ := json.Marshal(map[string]any{"source": path})
+	args, _ := json.Marshal(map[string]any{"path": path})
 	ctx := contextinfo.WithActor(context.Background(), contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	assessment, err := preparedRisk(ctx, sendFile.Definition(), toolshare.CallRequest{Arguments: args})
 	if err != nil || assessment.Status != operationresult.Success {
@@ -38,7 +38,7 @@ func TestSendFileAssessRiskExternalPath(t *testing.T) {
 
 func TestSendFileAssessRiskURL(t *testing.T) {
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "https://example.com/report.txt"})
+	args, _ := json.Marshal(map[string]any{"url": "https://example.com/report.txt"})
 	assessment, err := preparedRisk(context.Background(), sendFile.Definition(), toolshare.CallRequest{Arguments: args})
 	if err != nil || assessment.Status != operationresult.Success {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestSendFileAssessRiskURL(t *testing.T) {
 func TestSendFileAssessRiskBackgroundAbsolutePath(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "sandbox")
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": filepath.Join(t.TempDir(), "report.txt")})
+	args, _ := json.Marshal(map[string]any{"path": filepath.Join(t.TempDir(), "report.txt")})
 	ctx := workspacepath.WithPathScope(testutil.TaskContext(context.Background(), "cron"), workspacepath.PathScope{Dir: filepath.Join(root, "cron"), Restricted: true})
 	ctx = contextinfo.WithActor(ctx, contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	result, err := preparedRisk(ctx, sendFile.Definition(), toolshare.CallRequest{Arguments: args})
@@ -70,7 +70,7 @@ func TestSendFileSendsSandboxFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "report.txt"})
+	args, _ := json.Marshal(map[string]any{"path": "report.txt"})
 	ctx := contextinfo.WithConversation(context.Background(), contextinfo.Conversation{Source: contextinfo.Source{Platform: "qqonebot"}})
 	ctx = contextinfo.WithActor(ctx, contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	ctx = workspacepath.WithPathScope(ctx, workspacepath.PathScope{Dir: cronDir, Restricted: true})
@@ -104,7 +104,7 @@ func TestSendFileUsesWorkspaceRelativePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "report.txt"})
+	args, _ := json.Marshal(map[string]any{"path": "report.txt"})
 	ctx := workspacepath.WithWorkspaceStore(context.Background(), &testWorkspaceStore{dir: workspace})
 	ctx = contextinfo.WithActor(ctx, contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	result, _, err := callTool(ctx, sendFile.Definition(), toolshare.CallRequest{Arguments: args})
@@ -122,7 +122,7 @@ func TestSendFileSendsExternalFileDirectly(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": source})
+	args, _ := json.Marshal(map[string]any{"path": source})
 	ctx := contextinfo.WithActor(context.Background(), contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	result, _, err := callTool(ctx, sendFile.Definition(), toolshare.CallRequest{Arguments: args})
 	if err != nil || result.Status != operationresult.Success {
@@ -140,7 +140,7 @@ func TestSendFileAcceptsFileURI(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": fileURI(source)})
+	args, _ := json.Marshal(map[string]any{"path": fileURI(source)})
 	ctx := contextinfo.WithActor(context.Background(), contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	result, _, err := callTool(ctx, sendFile.Definition(), toolshare.CallRequest{Arguments: args})
 	if err != nil || result.Status != operationresult.Success {
@@ -153,7 +153,7 @@ func TestSendFileAcceptsFileURI(t *testing.T) {
 
 func TestSendFileSendsURLFile(t *testing.T) {
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "https://example.com/report.txt"})
+	args, _ := json.Marshal(map[string]any{"url": "https://example.com/report.txt"})
 	result, _, err := callTool(context.Background(), sendFile.Definition(), toolshare.CallRequest{Arguments: args})
 	if err != nil || result.Status != operationresult.Success {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestSendFileSendsURLFile(t *testing.T) {
 func TestSendFileRejectsInvalidURL(t *testing.T) {
 	for _, source := range []string{"https://", "https:///report.txt", "https://example.com/%zz"} {
 		t.Run(source, func(t *testing.T) {
-			args, _ := json.Marshal(map[string]any{"source": source})
+			args, _ := json.Marshal(map[string]any{"url": source})
 			result, _, err := callTool(t.Context(), (SendFileTool{}).Definition(), toolshare.CallRequest{Arguments: args})
 			if err != nil || result.Status != operationresult.InvalidArguments || !strings.Contains(result.Message, "HTTP(S)") {
 				t.Fatalf("invalid URL result = %#v, err = %v", result, err)
@@ -181,7 +181,7 @@ func TestSendFileRejectsInvalidURL(t *testing.T) {
 
 func TestSendFileSendsURLImage(t *testing.T) {
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "https://example.com/images/cat.png?size=large"})
+	args, _ := json.Marshal(map[string]any{"url": "https://example.com/images/cat.png?size=large"})
 	result, _, err := callTool(context.Background(), sendFile.Definition(), toolshare.CallRequest{Arguments: args})
 	if err != nil || result.Status != operationresult.Success {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestSendFileSendsURLImage(t *testing.T) {
 
 func TestSendFileMIMETypeOverridesURLName(t *testing.T) {
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "https://example.com/download", "name": "download", "mime_type": "image/webp"})
+	args, _ := json.Marshal(map[string]any{"url": "https://example.com/download", "name": "download", "mime_type": "image/webp"})
 	result, _, err := callTool(context.Background(), sendFile.Definition(), toolshare.CallRequest{Arguments: args})
 	if err != nil || result.Status != operationresult.Success {
 		t.Fatal(err)
@@ -209,7 +209,7 @@ func TestSendFileMIMETypeOverridesURLName(t *testing.T) {
 
 func TestSendFileURLPathExtensionOverridesDisplayName(t *testing.T) {
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "https://example.com/cat.png", "name": "cat.txt"})
+	args, _ := json.Marshal(map[string]any{"url": "https://example.com/cat.png", "name": "cat.txt"})
 	result, _, err := callTool(context.Background(), sendFile.Definition(), toolshare.CallRequest{Arguments: args})
 	if err != nil || result.Status != operationresult.Success {
 		t.Fatal(err)
@@ -228,7 +228,7 @@ func TestSendFileHTTPFolderIsLocalPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "http/cat.png"})
+	args, _ := json.Marshal(map[string]any{"path": "http/cat.png"})
 	ctx := workspacepath.WithWorkspaceStore(context.Background(), &testWorkspaceStore{dir: workspace})
 	ctx = contextinfo.WithActor(ctx, contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	result, _, err := callTool(ctx, sendFile.Definition(), toolshare.CallRequest{Arguments: args})
@@ -247,7 +247,7 @@ func TestSendFileSendsLocalImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": "cat.png"})
+	args, _ := json.Marshal(map[string]any{"path": "cat.png"})
 	ctx := workspacepath.WithWorkspaceStore(context.Background(), &testWorkspaceStore{dir: workspace})
 	ctx = contextinfo.WithActor(ctx, contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	result, _, err := callTool(ctx, sendFile.Definition(), toolshare.CallRequest{Arguments: args})
@@ -270,7 +270,7 @@ func TestSendFileBackgroundRejectsAbsolutePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendFile := (SendFileTool{})
-	args, _ := json.Marshal(map[string]any{"source": file})
+	args, _ := json.Marshal(map[string]any{"path": file})
 	ctx := workspacepath.WithPathScope(testutil.TaskContext(context.Background(), "cron"), workspacepath.PathScope{Dir: filepath.Join(root, "cron"), Restricted: true})
 	ctx = contextinfo.WithActor(ctx, contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	result, _, err := callTool(ctx, sendFile.Definition(), toolshare.CallRequest{Arguments: args})

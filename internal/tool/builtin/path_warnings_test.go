@@ -17,7 +17,7 @@ func TestSendFileAbsoluteWarningAndRestrictedPath(t *testing.T) {
 	if err := os.WriteFile(path, []byte("file"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	args, _ := json.Marshal(map[string]string{"source": path})
+	args, _ := json.Marshal(map[string]string{"path": path})
 	tool := (SendFileTool{})
 	ctx := contextinfo.WithActor(t.Context(), contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	result, _, err := callTool(ctx, tool.Definition(), share.CallRequest{Arguments: args})

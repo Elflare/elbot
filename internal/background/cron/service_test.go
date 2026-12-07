@@ -221,7 +221,7 @@ func TestRunLLMSendsReportSegments(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "cron", "test", "chart.png"), []byte("png"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	runner := &fakeCronRunner{text: `{"completed":true,"need_report":true,"report":"见图","report_segments":[{"type":"image","url":"chart.png"}]}`}
+	runner := &fakeCronRunner{text: `{"completed":true,"need_report":true,"report":"见图","report_segments":[{"type":"image","path":"chart.png"}]}`}
 	sent := []delivery.Kind{}
 	svc := newTestCronService(t, Options{Store: repo, Runner: runner, SandboxRoot: root, SendTarget: func(ctx context.Context, target delivery.Target, outputs []delivery.Output) (receiptResult, error) {
 		sent = append(sent, outputs[0].Kind)

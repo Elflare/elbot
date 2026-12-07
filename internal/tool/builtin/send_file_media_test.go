@@ -30,7 +30,7 @@ func TestSendFileMediaIDBuildsLocalOutput(t *testing.T) {
 	}
 
 	toolValue := (SendFileTool{media: toolmedia.NewMediaRuntime(center, root, center.PublishUsageFinished)})
-	arguments, _ := json.Marshal(map[string]string{"source": resource.Data.ID})
+	arguments, _ := json.Marshal(map[string]string{"media": resource.Data.ID})
 	result, _, err := callTool(ctx, toolValue.Definition(), toolshare.CallRequest{Arguments: arguments})
 	if err != nil || result.Status != operationresult.Success {
 		t.Fatalf("call send_file: %v", err)
@@ -46,7 +46,7 @@ func TestSendFileSchemaExposesSource(t *testing.T) {
 	if !ok {
 		t.Fatalf("schema properties missing: %#v", schema.Parameters)
 	}
-	if _, ok := properties["source"]; !ok {
-		t.Fatal("source property missing")
+	if _, ok := properties["media"]; !ok {
+		t.Fatal("media property missing")
 	}
 }

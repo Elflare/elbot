@@ -256,7 +256,7 @@ func cronPrompt(message string) string {
 ** 需要向目标说明处理结果、失败或阻塞原因时，应设置 need_report=true 并在 report 写自然语言汇报
 ** 只输出严格 JSON
 ** JSON 格式：{"completed":true,"need_report":false,"report":"","report_segments":[]}
-** report_segments 可选数组，元素为 {"type":"image|file","url":"相对路径或 HTTP(S) URL"}，用于附带图片或文件。本地图片/文件须先保存在当前任务工作目录内；远程 URL 会原样交给平台，不会下载
+** report_segments 可选数组，元素的 type 为 image 或 file；path（相对路径）、url（HTTP(S) URL）、media（已有媒体 ID）三选一。本地图片/文件须先保存在当前任务工作目录内；远程 URL 会原样交给平台，不会下载
 ** completed 表示是否完成任务
 ** need_report 仅控制 report 正文；附件始终保存并发送。
 ** report 为需要发给用户的汇报，可填写处理结果、失败原因或阻塞原因

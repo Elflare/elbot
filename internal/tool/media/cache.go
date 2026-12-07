@@ -54,6 +54,9 @@ func (c *MediaCall) CachedExport(ctx context.Context, id string) (operationresul
 	if err := root.Chtimes(name, now, now); err != nil {
 		return operationresult.Result[string]{}, err
 	}
+	if err := c.keepInput(ctx, id); err != nil {
+		return operationresult.Result[string]{}, err
+	}
 	c.mediaByID[id].cachedPath = filepath.ToSlash(filepath.Join(base, name))
 	return operationresult.Result[string]{Status: operationresult.Success, Data: c.mediaByID[id].cachedPath}, nil
 }

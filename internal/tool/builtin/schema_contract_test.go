@@ -8,10 +8,15 @@ import (
 	"elbot/internal/llm"
 )
 
-func TestSendFileSchemaRequiresSource(t *testing.T) {
-	schema := (SendFileTool{}).Definition().Schema()
-	if !slices.Contains(schema.Parameters["required"].([]string), "source") {
-		t.Fatalf("required = %#v", schema.Parameters["required"])
+func TestSendFileSchemaDeclaresSourceFields(t *testing.T) {
+	properties := (SendFileTool{}).Definition().Schema().Parameters["properties"].(map[string]any)
+	for _, field := range []string{"media", "url", "path"} {
+		if properties[field] == nil {
+			t.Fatalf("missing %s: %#v", field, properties)
+		}
+	}
+	if properties["source"] != nil {
+		t.Fatalf("legacy source: %#v", properties)
 	}
 }
 

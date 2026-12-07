@@ -110,10 +110,6 @@ func (b *runBatch) startCall(index int) toolshare.RunResult {
 		finish(executionRejected(call, confirmation.Status, confirmation.Message), true)
 		return toolshare.RunResult{}
 	}
-	if rejected := b.manager.checkMediaArguments(toolCtx, call); rejected != nil {
-		finish(*rejected, false)
-		return toolshare.RunResult{}
-	}
 	var withdraw func()
 	if prompt := preparedCall.Prompt; prompt != nil {
 		output, publish, cancelPrompt := prompt(b.sessionID)

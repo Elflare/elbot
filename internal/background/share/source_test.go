@@ -12,16 +12,16 @@ import (
 func TestReportSourceClassificationAndProtocolRoundTrip(t *testing.T) {
 	id := "media:" + strings.Repeat("a", 64)
 	for _, tc := range []struct {
-		value  string
-		source delivery.Source
+		field, value string
+		source       delivery.Source
 	}{
-		{"HtTpS://example.test/A%2FB?token=Case", delivery.Source{URL: "https://example.test/A%2FB?token=Case"}},
-		{"images/chart.png", delivery.Source{Path: "images/chart.png"}},
-		{"100%.txt", delivery.Source{Path: "100%.txt"}},
-		{id, delivery.Source{MediaID: id}},
+		{"url", "HtTpS://example.test/A%2FB?token=Case", delivery.Source{URL: "https://example.test/A%2FB?token=Case"}},
+		{"path", "images/chart.png", delivery.Source{Path: "images/chart.png"}},
+		{"path", "100%.txt", delivery.Source{Path: "100%.txt"}},
+		{"media", id, delivery.Source{MediaID: id}},
 	} {
 		t.Run(tc.value, func(t *testing.T) {
-			raw, err := json.Marshal(map[string]any{"completed": true, "report_segments": []map[string]string{{"type": "image", "url": tc.value}}})
+			raw, err := json.Marshal(map[string]any{"completed": true, "report_segments": []map[string]string{{"type": "image", tc.field: tc.value}}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -56,6 +56,9 @@ func TestReportRejectsInvalidSourcesAtEntry(t *testing.T) {
 		}
 	}
 	id := "media:" + strings.Repeat("a", 64)
+	if _, err := ParseJSONResult(`{"report_segments":[{"type":"file","url":"` + id + `"}]}`); err == nil {
+		t.Fatal("accepted a media ID in url")
+	}
 	raw, _ := json.Marshal(map[string]any{"report_segments": []map[string]string{{"type": "file", "media": id, "url": "https://host/file"}}})
 	if _, err := ParseJSONResult(string(raw)); err == nil {
 		t.Fatal("accepted conflicting media sources")

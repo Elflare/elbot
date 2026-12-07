@@ -33,6 +33,7 @@ type mediaCenter interface {
 	ImportFile(context.Context, string, media.Input, media.ImportLimits) (operationresult.Result[media.MediaInfo], error)
 	ImportReader(context.Context, io.Reader, int64, media.Input, media.ImportLimits) (operationresult.Result[media.MediaInfo], error)
 	Hold(context.Context, string) (operationresult.Result[*media.HeldMedia], error)
+	AddReference(context.Context, media.Reference) error
 	Workspace(string) (string, media.UsageID, error)
 	HistoryIDs(context.Context, media.HistoryMessage) (map[int]string, error)
 	GetHistoryMediaBatch(context.Context, []media.HistoryMediaRequest, func(context.Context, string, media.PlatformMedia, int64) (operationresult.Result[delivery.Source], error), media.HistoryFetchOptions) ([]media.HistoryMediaResult, error)

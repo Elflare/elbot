@@ -5,7 +5,6 @@ import (
 	"elbot/internal/contextinfo"
 	"elbot/internal/delivery"
 	"elbot/internal/llm"
-	"elbot/internal/media"
 	"elbot/internal/operationresult"
 	toolshare "elbot/internal/tool/share"
 	"elbot/internal/workspace"
@@ -16,7 +15,9 @@ import (
 
 type ViewImageTool struct{ Deps }
 type viewImageArgs struct {
-	Source     string      `json:"source"`
+	MediaID    string      `json:"media"`
+	URL        string      `json:"url"`
+	Path       string      `json:"path"`
 	MessageIDs historySeqs `json:"message_id"`
 	MediaIndex [][]int     `json:"media_index"`
 }
@@ -34,9 +35,9 @@ func (t ViewImageTool) Definition() toolshare.ToolDefinition {
 }
 func viewImageBuilder() *toolshare.Builder {
 	return toolshare.NewBuilder("view_image").
-		Description("看图；source ⊻ message_id；source⇒禁传media_index。当前上下文已可见则无需重复调用。").
+		Description("看图；media、url、path、message_id 四选一。media_index 只用于 message_id。当前上下文已可见则无需重复调用。").
 		APITypes(llm.APITypeResponse, llm.APITypeGemini).Risk(toolshare.RiskLow).Tags("chat", "files").
-		String("source", "media ID / HTTP(S) / 本地路径 / file URI。").
+		String("media", "已有媒体 ID。").String("url", "HTTP(S) 图片 URL。").String("path", "本地路径或 file URI。").
 		StringArray("message_id", "当前聊天的历史消息短号，如 h8121，h 可省略。")
 }
 
@@ -45,29 +46,34 @@ func parseViewImageArgs(req toolshare.CallRequest) (viewImageArgs, error) {
 	if err := json.Unmarshal(req.Arguments, &args); err != nil {
 		return args, fmt.Errorf("parse view_image arguments: %w", err)
 	}
-	args.Source = strings.TrimSpace(args.Source)
-	if (args.Source != "") == (len(args.MessageIDs) > 0) {
-		return args, fmt.Errorf("source 与 message_id 必须二选一")
+	args.URL, args.Path = strings.TrimSpace(args.URL), strings.TrimSpace(args.Path)
+	count := len(args.MessageIDs)
+	if count != 0 {
+		count = 1
 	}
-	if args.Source != "" {
+	for _, value := range []string{args.MediaID, args.URL, args.Path} {
+		if value != "" {
+			count++
+		}
+	}
+	if count != 1 {
+		return args, fmt.Errorf("media、url、path、message_id 必须四选一")
+	}
+	if args.URL != "" && !delivery.IsHTTPMediaSource(args.URL) {
+		return args, fmt.Errorf("url 必须是绝对 HTTP(S) URL")
+	}
+	if len(args.MessageIDs) == 0 {
 		if args.MediaIndex != nil || args.MessageIDs != nil {
-			return args, fmt.Errorf("source 不能与消息参数同时使用")
+			return args, fmt.Errorf("media_index 只用于非空的 message_id")
 		}
 		return args, nil
 	}
 	return args, validateMediaIndex(args.MessageIDs, args.MediaIndex)
 }
 
-// sourcePath checks local access before touching the filesystem. Call repeats
-// this check so invoking the handler cannot bypass argument-specific permission.
+// sourcePath checks local access before touching the filesystem.
 func (t ViewImageTool) sourcePath(ctx context.Context, source string) (operationresult.Result[workspace.ResolvedPath], error) {
-	if source == "" || delivery.IsHTTPMediaSource(source) {
-		return operationresult.Result[workspace.ResolvedPath]{Status: operationresult.Success}, nil
-	}
-	if strings.HasPrefix(source, media.IDPrefix) {
-		if !media.ValidID(source) {
-			return operationresult.Result[workspace.ResolvedPath]{Status: operationresult.InvalidArguments, Message: "invalid media ID"}, nil
-		}
+	if source == "" {
 		return operationresult.Result[workspace.ResolvedPath]{Status: operationresult.Success}, nil
 	}
 	actor, ok := contextinfo.ActorFromContext(ctx)
@@ -86,7 +92,7 @@ func (t ViewImageTool) PrepareCall(ctx context.Context, req toolshare.CallReques
 	if err != nil {
 		return operationresult.Result[*toolshare.PreparedCall]{Status: operationresult.InvalidArguments, Message: err.Error()}, nil
 	}
-	path, err := t.sourcePath(ctx, args.Source)
+	path, err := t.sourcePath(ctx, args.Path)
 	if err != nil {
 		return operationresult.Result[*toolshare.PreparedCall]{}, err
 	}
@@ -98,22 +104,23 @@ func (t ViewImageTool) PrepareCall(ctx context.Context, req toolshare.CallReques
 		assessment = toolshare.RiskAssessment{Level: toolshare.RiskHigh, Reasons: []string{"读取可能包含凭据的敏感文件，需要用户确认"}}
 	}
 	details := []toolshare.ConfirmationDetailBlock{toolshare.FieldsConfirmationDetail(
-		toolshare.ConfirmationField{Key: "source", Label: "图片来源", Value: args.Source},
+		toolshare.ConfirmationField{Key: "media", Label: "媒体 ID", Value: args.MediaID},
+		toolshare.ConfirmationField{Key: "url", Label: "图片 URL", Value: args.URL},
 		toolshare.ConfirmationField{Key: "path", Label: "本地路径", Value: path.Data.Path},
 		toolshare.ConfirmationField{Key: "message_id", Label: "消息", Value: args.MessageIDs},
 		toolshare.ConfirmationField{Key: "media_index", Label: "媒体编号", Value: args.MediaIndex},
 	)}
 	return operationresult.Result[*toolshare.PreparedCall]{Status: operationresult.Success, Data: toolshare.NewPreparedCall(req, assessment, details, func(ctx context.Context) (operationresult.Result[*toolshare.Result], string, error) {
-		if args.Source == "" {
+		if len(args.MessageIDs) != 0 {
 			return t.viewMessages(ctx, args)
 		}
 		var err error
 		var item operationresult.Result[toolshare.MediaInfo]
-		if strings.HasPrefix(args.Source, media.IDPrefix) {
-			item, err = t.Media.ValidateImage(ctx, args.Source)
+		if args.MediaID != "" {
+			item, err = t.Media.ValidateImage(ctx, args.MediaID)
 		} else {
-			if delivery.IsHTTPMediaSource(args.Source) {
-				item, err = t.Media.ImportURL(ctx, args.Source, toolshare.MediaImportOptions{})
+			if args.URL != "" {
+				item, err = t.Media.ImportURL(ctx, args.URL, toolshare.MediaImportOptions{})
 			} else {
 				item, err = t.Media.ImportFile(ctx, path.Data.Path, toolshare.MediaImportOptions{})
 			}
@@ -136,7 +143,7 @@ func (t ViewImageTool) PrepareCall(ctx context.Context, req toolshare.CallReques
 			warnings = append(warnings, toolshare.AbsolutePathWorkspaceWarning)
 		}
 		result := &toolshare.Result{Segments: []llm.MessageSegment{imageResultSegment(item.Data)}, Warnings: warnings}
-		return operationresult.Result[*toolshare.Result]{Status: operationresult.Success, Data: result}, fmt.Sprintf("image prepared media_id=%s source=%s", item.Data.ID, args.Source), nil
+		return operationresult.Result[*toolshare.Result]{Status: operationresult.Success, Data: result}, fmt.Sprintf("image prepared media_id=%s", item.Data.ID), nil
 	})}, nil
 }
 

@@ -64,6 +64,9 @@ func (c *MediaCall) Export(ctx context.Context, id, base string) (string, operat
 	if err := write(ctx, root, name, c.mediaByID[id].held); err != nil {
 		return "", operationresult.Result[share.MediaInfo]{}, err
 	}
+	if err := c.keepInput(ctx, id); err != nil {
+		return "", operationresult.Result[share.MediaInfo]{}, err
+	}
 	c.mediaByID[id].exported = true
 	return filepath.Join(relative, name), metadata, nil
 }

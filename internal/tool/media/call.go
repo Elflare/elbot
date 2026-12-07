@@ -3,6 +3,8 @@ package media
 
 import (
 	"context"
+
+	"elbot/internal/contextinfo"
 	"elbot/internal/operationresult"
 
 	"elbot/internal/media"
@@ -44,6 +46,15 @@ func (c *MediaCall) Retain(ctx context.Context, id string) (operationresult.Resu
 	}
 	c.mediaByID[id] = &retainedMedia{held: held.Data}
 	return operationresult.Result[share.MediaInfo]{Status: operationresult.Success, Data: mediaInfo(held.Data.Info())}, nil
+}
+
+// keepInput adds the session reference after a held input has been exported.
+func (c *MediaCall) keepInput(ctx context.Context, id string) error {
+	facts, _ := contextinfo.ExecutionFromContext(ctx)
+	if facts.SessionID == "" {
+		return nil
+	}
+	return c.runtime.center.AddReference(ctx, media.Reference{MediaID: id, OwnerType: "session_tool", OwnerID: facts.SessionID, SessionID: facts.SessionID, Purpose: "input"})
 }
 
 func (c *MediaCall) Close() {

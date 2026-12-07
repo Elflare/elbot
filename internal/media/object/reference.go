@@ -20,6 +20,7 @@ type Reference struct {
 	MediaID   string // 被引用媒体。
 	OwnerType string // 业务所有者类别。
 	OwnerID   string // 业务所有者身份。
+	SessionID string // 随会话保留的引用所属会话。
 	Purpose   string // 引用用途。
 }
 
@@ -36,7 +37,7 @@ type heldMedia struct {
 // Hold 在对象变更边界内取得记录及临时引用，防止与回收竞争。
 func (m *Manager) Hold(ctx context.Context, id string) (operationresult.Result[share.HeldMedia], error) {
 	if !share.ValidID(id) {
-		return operationresult.Result[share.HeldMedia]{Status: operationresult.InvalidArguments, Message: "invalid media ID"}, nil
+		return operationresult.Result[share.HeldMedia]{Status: operationresult.InvalidArguments, Message: fmt.Sprintf("invalid media ID: %q", id)}, nil
 	}
 	unlock, err := m.objects.acquire(ctx, id)
 	if err != nil {
@@ -46,7 +47,7 @@ func (m *Manager) Hold(ctx context.Context, id string) (operationresult.Result[s
 	item, err := m.media.GetMedia(ctx, id)
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
-			return operationresult.Result[share.HeldMedia]{Status: operationresult.NotFound, Message: "media unavailable"}, nil
+			return operationresult.Result[share.HeldMedia]{Status: operationresult.NotFound, Message: fmt.Sprintf("media ID %q not found or unavailable", id)}, nil
 		}
 		return operationresult.Result[share.HeldMedia]{}, err
 	}
@@ -54,7 +55,7 @@ func (m *Manager) Hold(ctx context.Context, id string) (operationresult.Result[s
 	// 存储原子拒绝对删除中对象添加引用，无需重复查询删除状态。
 	if err := m.references.AddMediaReference(ctx, &ref); err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
-			return operationresult.Result[share.HeldMedia]{Status: operationresult.NotFound, Message: "media unavailable"}, nil
+			return operationresult.Result[share.HeldMedia]{Status: operationresult.NotFound, Message: fmt.Sprintf("media ID %q not found or unavailable", id)}, nil
 		}
 		return operationresult.Result[share.HeldMedia]{}, err
 	}
@@ -163,7 +164,7 @@ func (m *Manager) AddReference(ctx context.Context, reference Reference) error {
 	if !share.ValidID(reference.MediaID) {
 		return fmt.Errorf("invalid media ID")
 	}
-	return m.references.AddMediaReference(ctx, &storage.MediaReference{MediaID: reference.MediaID, OwnerType: reference.OwnerType, OwnerID: reference.OwnerID, Purpose: reference.Purpose, CreatedAt: m.options.Now()})
+	return m.references.AddMediaReference(ctx, &storage.MediaReference{MediaID: reference.MediaID, OwnerType: reference.OwnerType, OwnerID: reference.OwnerID, SessionID: reference.SessionID, Purpose: reference.Purpose, CreatedAt: m.options.Now()})
 }
 
 // RemoveReference 移除指定业务身份的引用。

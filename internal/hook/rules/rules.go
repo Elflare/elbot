@@ -114,6 +114,7 @@ type Action struct {
 	Replace        string        `toml:"replace"`
 	Kind           string        `toml:"kind"`
 	URL            string        `toml:"url"`
+	MediaID        string        `toml:"media"`
 	Path           string        `toml:"path"`
 	Base64         string        `toml:"base64"`
 	Name           string        `toml:"name"`

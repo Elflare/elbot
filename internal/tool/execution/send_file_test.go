@@ -54,31 +54,31 @@ func TestSendFileSourcePermissionsAndConfirmation(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		name        string
-		source      string
-		role        contextinfo.Role
-		userMaxRisk string
-		confirmRisk string
-		reject      bool
-		wantConfirm bool
-		wantError   string
+		name          string
+		field, source string
+		role          contextinfo.Role
+		userMaxRisk   string
+		confirmRisk   string
+		reject        bool
+		wantConfirm   bool
+		wantError     string
 	}{
-		{name: "user HTTP", source: "http://example.com/report.txt", role: contextinfo.RoleUser},
-		{name: "user HTTPS", source: "https://example.com/report.txt", role: contextinfo.RoleUser},
-		{name: "user media ID with local storage", source: item.Data.ID, role: contextinfo.RoleUser},
-		{name: "superadmin URL", source: "https://example.com/report.txt", role: contextinfo.RoleSuperadmin},
-		{name: "superadmin media ID", source: item.Data.ID, role: contextinfo.RoleSuperadmin},
-		{name: "user relative path", source: "report.txt", role: contextinfo.RoleUser, wantError: "发送本地文件需要超级管理员权限"},
-		{name: "user absolute path", source: path, role: contextinfo.RoleUser, wantError: "发送本地文件需要超级管理员权限"},
-		{name: "user file URI", source: fileURI, role: contextinfo.RoleUser, wantError: "发送本地文件需要超级管理员权限"},
-		{name: "user high risk allowance", source: path, role: contextinfo.RoleUser, userMaxRisk: "critical", wantError: "发送本地文件需要超级管理员权限"},
-		{name: "missing actor before filesystem access", source: "missing.txt", wantError: "发送本地文件需要超级管理员权限"},
-		{name: "superadmin relative path", source: "report.txt", role: contextinfo.RoleSuperadmin, wantConfirm: true},
-		{name: "superadmin absolute path", source: path, role: contextinfo.RoleSuperadmin, wantConfirm: true},
-		{name: "superadmin file URI", source: fileURI, role: contextinfo.RoleSuperadmin, wantConfirm: true},
-		{name: "local confirmation rejected", source: path, role: contextinfo.RoleSuperadmin, reject: true, wantConfirm: true, wantError: "rejected"},
-		{name: "local custom confirmation threshold", source: path, role: contextinfo.RoleSuperadmin, confirmRisk: "critical"},
-		{name: "URL custom confirmation threshold", source: "https://example.com/report.txt", role: contextinfo.RoleSuperadmin, confirmRisk: "low", wantConfirm: true},
+		{name: "user HTTP", field: "url", source: "http://example.com/report.txt", role: contextinfo.RoleUser},
+		{name: "user HTTPS", field: "url", source: "https://example.com/report.txt", role: contextinfo.RoleUser},
+		{name: "user media ID with local storage", field: "media", source: item.Data.ID, role: contextinfo.RoleUser},
+		{name: "superadmin URL", field: "url", source: "https://example.com/report.txt", role: contextinfo.RoleSuperadmin},
+		{name: "superadmin media ID", field: "media", source: item.Data.ID, role: contextinfo.RoleSuperadmin},
+		{name: "user relative path", field: "path", source: "report.txt", role: contextinfo.RoleUser, wantError: "发送本地文件需要超级管理员权限"},
+		{name: "user absolute path", field: "path", source: path, role: contextinfo.RoleUser, wantError: "发送本地文件需要超级管理员权限"},
+		{name: "user file URI", field: "path", source: fileURI, role: contextinfo.RoleUser, wantError: "发送本地文件需要超级管理员权限"},
+		{name: "user high risk allowance", field: "path", source: path, role: contextinfo.RoleUser, userMaxRisk: "critical", wantError: "发送本地文件需要超级管理员权限"},
+		{name: "missing actor before filesystem access", field: "path", source: "missing.txt", wantError: "发送本地文件需要超级管理员权限"},
+		{name: "superadmin relative path", field: "path", source: "report.txt", role: contextinfo.RoleSuperadmin, wantConfirm: true},
+		{name: "superadmin absolute path", field: "path", source: path, role: contextinfo.RoleSuperadmin, wantConfirm: true},
+		{name: "superadmin file URI", field: "path", source: fileURI, role: contextinfo.RoleSuperadmin, wantConfirm: true},
+		{name: "local confirmation rejected", field: "path", source: path, role: contextinfo.RoleSuperadmin, reject: true, wantConfirm: true, wantError: "rejected"},
+		{name: "local custom confirmation threshold", field: "path", source: path, role: contextinfo.RoleSuperadmin, confirmRisk: "critical"},
+		{name: "URL custom confirmation threshold", field: "url", source: "https://example.com/report.txt", role: contextinfo.RoleSuperadmin, confirmRisk: "low", wantConfirm: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			actor := contextinfo.Actor{Role: tc.role}
@@ -94,7 +94,7 @@ func TestSendFileSourcePermissionsAndConfirmation(t *testing.T) {
 				permission.SuperadminConfirmRisk = security.RiskLevel(tc.confirmRisk)
 			}
 			manager := newTestManager(registry, permission, center)
-			args, err := json.Marshal(map[string]string{"source": tc.source})
+			args, err := json.Marshal(map[string]string{tc.field: tc.source})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -135,7 +135,7 @@ func TestSendFileDirectCallRejectsLocalForRegularUser(t *testing.T) {
 	}
 	manager := newTestManager(registry, permission)
 	ctx := contextinfo.WithActor(t.Context(), contextinfo.Actor{Role: contextinfo.RoleUser})
-	result, _, err := manager.CallTool(ctx, share.CallRequest{Name: "send_file", Arguments: json.RawMessage(`{"source":"missing.txt"}`)})
+	result, _, err := manager.CallTool(ctx, share.CallRequest{Name: "send_file", Arguments: json.RawMessage(`{"path":"missing.txt"}`)})
 	if err != nil || result.Status != operationresult.Forbidden || !strings.Contains(result.Message, "发送本地文件需要超级管理员权限") {
 		t.Fatalf("direct local call error = %v", err)
 	}

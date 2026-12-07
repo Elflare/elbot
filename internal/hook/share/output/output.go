@@ -26,6 +26,7 @@ type Segment struct {
 	Kind       string `toml:"kind" json:"kind"`
 	Text       string `toml:"text" json:"text,omitempty"`
 	URL        string `toml:"url" json:"url,omitempty"`
+	MediaID    string `toml:"media" json:"media,omitempty"`
 	Path       string `toml:"path" json:"path,omitempty"`
 	Base64     string `toml:"base64" json:"base64,omitempty"`
 	Name       string `toml:"name" json:"name,omitempty"`
@@ -110,7 +111,7 @@ func buildSegment(spec Segment, baseDir string, target delivery.Target, timing s
 	var out delivery.Output
 	switch kind {
 	case delivery.KindText:
-		if err := rejectFields("url", spec.URL, "path", spec.Path, "base64", spec.Base64, "name", spec.Name, "mime_type", spec.MIMEType, "user_id", spec.UserID, "message_id", spec.MessageID, "emoticon_id", spec.EmoticonID); err != nil {
+		if err := rejectFields("media", spec.MediaID, "url", spec.URL, "path", spec.Path, "base64", spec.Base64, "name", spec.Name, "mime_type", spec.MIMEType, "user_id", spec.UserID, "message_id", spec.MessageID, "emoticon_id", spec.EmoticonID); err != nil {
 			return out, err
 		}
 		out = delivery.Text(spec.Text)
@@ -124,7 +125,7 @@ func buildSegment(spec Segment, baseDir string, target delivery.Target, timing s
 		}
 		out = delivery.Output{Kind: kind, Text: spec.Text, Name: spec.Name, Source: source}
 	case delivery.KindEmoticon:
-		if err := rejectFields("url", spec.URL, "path", spec.Path, "base64", spec.Base64, "mime_type", spec.MIMEType, "user_id", spec.UserID, "message_id", spec.MessageID); err != nil {
+		if err := rejectFields("media", spec.MediaID, "url", spec.URL, "path", spec.Path, "base64", spec.Base64, "mime_type", spec.MIMEType, "user_id", spec.UserID, "message_id", spec.MessageID); err != nil {
 			return out, err
 		}
 		if spec.EmoticonID == "" {
@@ -135,7 +136,7 @@ func buildSegment(spec Segment, baseDir string, target delivery.Target, timing s
 		}
 		out = delivery.Emoticon(spec.EmoticonID, spec.Name)
 	case delivery.KindAt:
-		if err := rejectFields("text", spec.Text, "url", spec.URL, "path", spec.Path, "base64", spec.Base64, "name", spec.Name, "mime_type", spec.MIMEType, "message_id", spec.MessageID, "emoticon_id", spec.EmoticonID); err != nil {
+		if err := rejectFields("text", spec.Text, "media", spec.MediaID, "url", spec.URL, "path", spec.Path, "base64", spec.Base64, "name", spec.Name, "mime_type", spec.MIMEType, "message_id", spec.MessageID, "emoticon_id", spec.EmoticonID); err != nil {
 			return out, err
 		}
 		if spec.UserID == "" {
@@ -143,7 +144,7 @@ func buildSegment(spec Segment, baseDir string, target delivery.Target, timing s
 		}
 		out = delivery.At(spec.UserID)
 	case delivery.KindReply:
-		if err := rejectFields("url", spec.URL, "path", spec.Path, "base64", spec.Base64, "name", spec.Name, "mime_type", spec.MIMEType, "user_id", spec.UserID, "emoticon_id", spec.EmoticonID); err != nil {
+		if err := rejectFields("media", spec.MediaID, "url", spec.URL, "path", spec.Path, "base64", spec.Base64, "name", spec.Name, "mime_type", spec.MIMEType, "user_id", spec.UserID, "emoticon_id", spec.EmoticonID); err != nil {
 			return out, err
 		}
 		if spec.MessageID == "" {
@@ -157,9 +158,9 @@ func buildSegment(spec Segment, baseDir string, target delivery.Target, timing s
 	return delivery.WithDeliveryTiming(out, timing), nil
 }
 
-// singleMediaSource returns the declared field, or media_id for an explicit media reference.
-func singleMediaSource(path, url, b64 string) (kind, value string) {
-	for _, field := range [...]struct{ kind, value string }{{"path", path}, {"url", url}, {"base64", b64}} {
+// singleMediaSource returns the single declared source field.
+func singleMediaSource(id, path, url, b64 string) (kind, value string) {
+	for _, field := range [...]struct{ kind, value string }{{"media", id}, {"path", path}, {"url", url}, {"base64", b64}} {
 		if field.value == "" {
 			continue
 		}
@@ -168,21 +169,18 @@ func singleMediaSource(path, url, b64 string) (kind, value string) {
 		}
 		kind, value = field.kind, field.value
 	}
-	if len(value) >= len(media.IDPrefix) && strings.EqualFold(value[:len(media.IDPrefix)], media.IDPrefix) {
-		return "media_id", value
-	}
 	return kind, value
 }
 
 func buildMediaSource(spec Segment, baseDir string) (delivery.Source, error) {
-	kind, value := singleMediaSource(spec.Path, spec.URL, spec.Base64)
+	kind, value := singleMediaSource(spec.MediaID, spec.Path, spec.URL, spec.Base64)
 	source := delivery.Source{MIMEType: spec.MIMEType}
 	switch kind {
 	case "":
-		return delivery.Source{}, fmt.Errorf("image/file/record output must provide exactly one of path, url or base64")
-	case "media_id":
+		return delivery.Source{}, fmt.Errorf("image/file/record output must provide exactly one of media, path, url or base64")
+	case "media":
 		if !media.ValidID(value) {
-			return source, fmt.Errorf("invalid media ID")
+			return source, fmt.Errorf("invalid media ID: %q", value)
 		}
 		source.MediaID = value
 	case "path":

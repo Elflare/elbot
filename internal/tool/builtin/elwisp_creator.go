@@ -84,9 +84,9 @@ func buildElwispCreatorGuide(cfg ElwispCreatorConfig, err error) string {
 // direct_record_fields: content/segments/calls 至少提供一个；llm 模式仍需要 content
 // optional_fields: elwisp.tags, created_at, title, format, model_slot, tool_list_names, tools, segments, calls, meta
 // modes: record 只记录；direct 直接通知；llm 进入后台 LLM Session。
-// media: image/file segment 使用 url，值为 HTTP(S)、data base64 或完整 media:<sha256>，不新增独立 media 字段。direct 实际发送才进入中心，不保留 sandbox 下载副本；已有扩展名不重复追加。
+// media: image/file segment 用 url（HTTP(S) 或 data base64）或 media（已有媒体 ID），二选一。direct 实际发送才进入中心，不保留 sandbox 下载副本；已有扩展名不重复追加。
 // media_boundary: Elwisp 只管理自身文件，不提供媒体 RPC；其远端工具不接收 ElBot 媒体文件或导出路径。
-// report_media: report_segments 的 url 使用 workspace 相对路径或完整 media:<sha256>；宿主导入后 outbox 保存稳定 ID。
+// report_media: report_segments 的 path（workspace 相对路径）、url（HTTP(S)）、media（已有媒体 ID）三选一；宿主导入后 outbox 保存稳定 ID。
 // targets: 必填数组；{"platform":"cli"} 表示投递到 cli 超级管理员；{"platform":"telegram","type":"private","id":"123"} 表示指定私聊；{"platform":"all"} 表示所有已启用平台超级管理员。
 // calls: 每项包含 platform、api、params，api 为平台原生接口名，params 为原生参数；省略 platform 时使用首个解析目标的平台。direct 请求只有 calls 而没有 content/segments 时只执行 API，不发送消息。
 // model_slot: elwisp1 | elwisp2 | elwisp3；未配置时由 Elnis fallback。

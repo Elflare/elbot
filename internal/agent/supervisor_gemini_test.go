@@ -32,6 +32,7 @@ func verifyGeminiNativeToolTranscript(t *testing.T, summaryText string) {
 	t.Helper()
 	deps := isolatedModuleDeps(t)
 	args := contractReadFile(t)
+	missingMedia := "media:" + strings.Repeat("0", 64)
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1beta/models/m:streamGenerateContent" || r.URL.Query().Get("alt") != "sse" || r.Header.Get("x-goog-api-key") != "secret" {
@@ -74,8 +75,8 @@ func verifyGeminiNativeToolTranscript(t *testing.T, summaryText string) {
 				t.Errorf("request %d lost original signed message: %s", calls, flat)
 			}
 		}
-		if calls > 2 && !strings.Contains(string(flat), "next-signature") {
-			t.Errorf("request %d lost sequential call: %s", calls, flat)
+		if calls > 2 && (!strings.Contains(string(flat), "next-signature") || !strings.Contains(string(flat), "not found or unavailable")) {
+			t.Errorf("request %d lost signed call or the missing media result: %s", calls, flat)
 		}
 		if strings.Contains(string(flat), "must-not-replay") {
 			t.Errorf("request %d replayed a disabled call: %s", calls, flat)
@@ -92,7 +93,7 @@ func verifyGeminiNativeToolTranscript(t *testing.T, summaryText string) {
 			send(`[{"text":"before"}]`, "")
 			send(fmt.Sprintf(`[{"functionCall":{"id":"wire-first","name":"read_file","args":%s},"thoughtSignature":"first-signature"},{"functionCall":{"name":"read_file","args":%s}}]`, args, args), "STOP")
 		case 2:
-			send(fmt.Sprintf(`[{"functionCall":{"id":"wire-next","name":"read_file","args":%s},"thoughtSignature":"next-signature"}]`, args), "STOP")
+			send(fmt.Sprintf(`[{"functionCall":{"id":"wire-next","name":"view_image","args":{"media":%q}},"thoughtSignature":"next-signature"}]`, missingMedia), "STOP")
 		case 3:
 			send(fmt.Sprintf(`[{"functionCall":{"id":"wire-skipped","name":"read_file","args":%s},"thoughtSignature":"skipped-signature"}]`, args), "STOP")
 		case 4:
@@ -115,7 +116,7 @@ func verifyGeminiNativeToolTranscript(t *testing.T, summaryText string) {
 	deps.Models = models
 	m := contractSupervisor(t, deps)
 	ctx := testutil.WithCLIConversation(t.Context())
-	for _, text := range []string{"@tool:read_file hello", "continue", "continue again"} {
+	for _, text := range []string{"@tool:read_file @tool:view_image hello", "continue", "continue again"} {
 		if err := m.HandleMessage(ctx, MessageRequest{Text: text}); err != nil {
 			t.Fatal(err)
 		}

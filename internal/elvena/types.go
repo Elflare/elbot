@@ -60,6 +60,7 @@ type Segment struct {
 	Kind     SegmentKind `json:"kind"`
 	Text     string      `json:"text,omitempty"`
 	URL      string      `json:"url,omitempty"`
+	MediaID  string      `json:"media,omitempty"`
 	Name     string      `json:"name,omitempty"`
 	MIMEType string      `json:"mime_type,omitempty"`
 }

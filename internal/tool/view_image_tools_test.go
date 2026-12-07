@@ -61,7 +61,7 @@ func TestViewImageMessageSelectionAndPrevalidation(t *testing.T) {
 		result, _, err := callTool(ctx, viewer, toolshare.CallRequest{Arguments: json.RawMessage(raw)})
 		return result, err
 	}
-	for _, raw := range []string{`{}`, `{"message_id":[]}`, `{"message_id":["h3"],"media_index":[[]]}`, `{"message_id":["h3"],"media_index":[[0]]}`, `{"message_id":["h3"],"media_index":[[1]]}`, `{"message_id":["h3"],"media_index":[[4]]}`, `{"message_id":["h3"],"media_index":[]}`, `{"source":"media:x","message_id":["h3"]}`} {
+	for _, raw := range []string{`{}`, `{"message_id":[]}`, `{"message_id":["h3"],"media_index":[[]]}`, `{"message_id":["h3"],"media_index":[[0]]}`, `{"message_id":["h3"],"media_index":[[1]]}`, `{"message_id":["h3"],"media_index":[[4]]}`, `{"message_id":["h3"],"media_index":[]}`, `{"media":"media:x","message_id":["h3"]}`, `{"source":"media:x"}`} {
 		if result, err := call(raw); err != nil || result.Status == operationresult.Success {
 			t.Fatalf("accepted %s", raw)
 		}
@@ -95,20 +95,27 @@ func TestViewImageSourcesAndPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call := func(ctx context.Context, source string) (operationresult.Result[*toolshare.Result], error) {
-		raw, _ := json.Marshal(map[string]string{"source": source})
+	call := func(ctx context.Context, field, source string) (operationresult.Result[*toolshare.Result], error) {
+		raw, _ := json.Marshal(map[string]string{field: source})
 		result, _, err := callTool(ctx, viewer, toolshare.CallRequest{Arguments: raw})
 		return result, err
 	}
-	if result, err := call(ctx, item.Data.ID); err != nil || result.Status != operationresult.Success || imageCount(result.Data) != 1 {
+	if result, err := call(ctx, "media", item.Data.ID); err != nil || result.Status != operationresult.Success || imageCount(result.Data) != 1 {
 		t.Fatalf("media=%+v %v", result, err)
+	}
+	missing := "media:" + strings.Repeat("0", 64)
+	if result, err := call(ctx, "media", missing); err != nil || result.Status != operationresult.NotFound || !strings.Contains(result.Message, missing) {
+		t.Fatalf("missing media=%+v %v", result, err)
+	}
+	if result, err := call(ctx, "url", item.Data.ID); err != nil || result.Status != operationresult.InvalidArguments {
+		t.Fatalf("media ID accepted as URL: %+v %v", result, err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/octet-stream")
 		_, _ = w.Write(data)
 	}))
 	defer server.Close()
-	if result, err := call(ctx, server.URL); err != nil || result.Status != operationresult.Success || imageCount(result.Data) != 1 {
+	if result, err := call(ctx, "url", server.URL); err != nil || result.Status != operationresult.Success || imageCount(result.Data) != 1 {
 		t.Fatalf("url=%+v %v", result, err)
 	}
 	dir := t.TempDir()
@@ -116,21 +123,21 @@ func TestViewImageSourcesAndPermissions(t *testing.T) {
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if result, err := call(ctx, path); err != nil || result.Status == operationresult.Success || !strings.Contains(result.Message, "超级管理员") {
+	if result, err := call(ctx, "path", path); err != nil || result.Status == operationresult.Success || !strings.Contains(result.Message, "超级管理员") {
 		t.Fatalf("local permission=%v", err)
 	}
 	admin := contextinfo.WithActor(ctx, contextinfo.Actor{Role: contextinfo.RoleSuperadmin})
 	for _, source := range []string{path, "file://" + path} {
-		if result, err := call(admin, source); err != nil || result.Status != operationresult.Success || imageCount(result.Data) != 1 {
+		if result, err := call(admin, "path", source); err != nil || result.Status != operationresult.Success || imageCount(result.Data) != 1 {
 			t.Fatalf("local=%+v %v", result, err)
 		}
 	}
 	background := workspace.WithPathScope(testutil.TaskContext(admin, ""), workspace.PathScope{Dir: dir, Restricted: true})
-	if result, err := call(background, "image.png"); err != nil || result.Status != operationresult.Success || imageCount(result.Data) != 1 {
+	if result, err := call(background, "path", "image.png"); err != nil || result.Status != operationresult.Success || imageCount(result.Data) != 1 {
 		t.Fatalf("sandbox=%+v %v", result, err)
 	}
 	for _, source := range []string{path, "../image.png"} {
-		if result, err := call(background, source); err != nil || result.Status == operationresult.Success {
+		if result, err := call(background, "path", source); err != nil || result.Status == operationresult.Success {
 			t.Fatalf("escaped sandbox: %s", source)
 		}
 	}
@@ -138,27 +145,27 @@ func TestViewImageSourcesAndPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, err := call(ctx, bad.Data.ID); err != nil || result.Status == operationresult.Success {
+	if result, err := call(ctx, "media", bad.Data.ID); err != nil || result.Status == operationresult.Success {
 		t.Fatal("accepted broken image")
 	}
 	truncated, err := get.mediaCenter.ImportBytes(ctx, data[:33], media.Input{Name: "truncated.png"}, media.ImportLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, err := call(ctx, truncated.Data.ID); err != nil || result.Status == operationresult.Success {
+	if result, err := call(ctx, "media", truncated.Data.ID); err != nil || result.Status == operationresult.Success {
 		t.Fatal("accepted image with only a valid header")
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".env"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := json.Marshal(map[string]string{"source": filepath.Join(dir, ".env")})
+	raw, _ := json.Marshal(map[string]string{"path": filepath.Join(dir, ".env")})
 	assessment, err := preparedRisk(admin, viewer, toolshare.CallRequest{Arguments: raw})
 	if err != nil || assessment.Status != operationresult.Success || assessment.Data.Level != toolshare.RiskHigh {
 		t.Fatalf("sensitive image source risk=%+v err=%v", assessment, err)
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if result, err := call(canceled, server.URL); !errors.Is(err, context.Canceled) || result.Status == operationresult.Success {
+	if result, err := call(canceled, "url", server.URL); !errors.Is(err, context.Canceled) || result.Status == operationresult.Success {
 		t.Fatalf("cancellation result=%+v err=%v", result, err)
 	}
 }

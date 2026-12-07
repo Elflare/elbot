@@ -46,15 +46,15 @@ func TestExecMediaProtocolRoundTrip(t *testing.T) {
 func TestRuleSendMediaID(t *testing.T) {
 	id := "media:" + strings.Repeat("a", 64)
 	for _, action := range []Action{
-		{Type: "send", Kind: "image", URL: id},
-		{Type: "send", Outputs: []SegmentSpec{{Kind: "image", URL: id}}},
+		{Type: "send", Kind: "image", MediaID: id},
+		{Type: "send", Outputs: []SegmentSpec{{Kind: "image", MediaID: id}}},
 	} {
 		got, err := (Module{Opts: Options{Log: testLog, Notify: testNotify}}).runRule(context.Background(), Rule{Actions: []Action{action}}, share.Event{}, false)
 		if err != nil || got.Status != operationresult.Success || len(got.Data.Outputs) != 1 || got.Data.Outputs[0].Source.MediaID != id {
 			t.Fatalf("got=%#v err=%v", got, err)
 		}
 	}
-	if _, err := makeOutputs(Action{URL: id, Outputs: []SegmentSpec{{Kind: "text", Text: "mixed"}}}, share.Event{}, state{}); err == nil {
+	if _, err := makeOutputs(Action{MediaID: id, Outputs: []SegmentSpec{{Kind: "text", Text: "mixed"}}}, share.Event{}, state{}); err == nil {
 		t.Fatal("mixed quick fields accepted")
 	}
 }

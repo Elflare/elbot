@@ -15,6 +15,7 @@ type MessageSegment struct {
 	Type     string `json:"type"`
 	Text     string `json:"text,omitempty"`
 	URL      string `json:"url,omitempty"`
+	MediaID  string `json:"media,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Base64   string `json:"base64,omitempty"`
 	Name     string `json:"name,omitempty"`
@@ -42,7 +43,7 @@ func buildMessageSegment(spec MessageSegment, baseDir string) (delivery.Output, 
 	spec.MIMEType = strings.TrimSpace(spec.MIMEType)
 	switch spec.Type {
 	case "text":
-		if spec.URL != "" || spec.Path != "" || spec.Base64 != "" || spec.Name != "" || spec.MIMEType != "" {
+		if spec.MediaID != "" || spec.URL != "" || spec.Path != "" || spec.Base64 != "" || spec.Name != "" || spec.MIMEType != "" {
 			return delivery.Output{}, fmt.Errorf("text segment only supports text")
 		}
 		return delivery.Text(spec.Text), nil
@@ -54,14 +55,14 @@ func buildMessageSegment(spec MessageSegment, baseDir string) (delivery.Output, 
 }
 
 func buildMessageImage(spec MessageSegment, baseDir string) (delivery.Output, error) {
-	kind, value := singleMediaSource(spec.Path, spec.URL, spec.Base64)
+	kind, value := singleMediaSource(spec.MediaID, spec.Path, spec.URL, spec.Base64)
 	if kind == "" {
-		return delivery.Output{}, fmt.Errorf("image segment must provide exactly one of url, path or base64")
+		return delivery.Output{}, fmt.Errorf("image segment must provide exactly one of media, url, path or base64")
 	}
 	segment := delivery.Output{Kind: delivery.KindImage, Text: spec.Text, Name: spec.Name, Source: delivery.Source{MIMEType: spec.MIMEType}}
-	if kind == "media_id" {
+	if kind == "media" {
 		if !media.ValidID(value) {
-			return delivery.Output{}, fmt.Errorf("invalid media ID")
+			return delivery.Output{}, fmt.Errorf("invalid media ID: %q", value)
 		}
 		segment.Source.MediaID = value
 		return segment, nil

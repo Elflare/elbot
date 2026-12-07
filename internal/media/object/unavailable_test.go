@@ -22,10 +22,10 @@ func TestMissingObjectReturnsBusinessStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{absent, item.ID} {
-		if result, err := m.Info(t.Context(), id); err != nil || result.Status != operationresult.NotFound || result.Message != "media unavailable" {
+		if result, err := m.Info(t.Context(), id); err != nil || result.Status != operationresult.NotFound || !strings.Contains(result.Message, id) {
 			t.Fatalf("Info: %+v %v", result, err)
 		}
-		if result, err := m.Hold(t.Context(), id); err != nil || result.Status != operationresult.NotFound || result.Message != "media unavailable" {
+		if result, err := m.Hold(t.Context(), id); err != nil || result.Status != operationresult.NotFound || !strings.Contains(result.Message, id) {
 			t.Fatalf("Hold: %+v %v", result, err)
 		}
 		if err := store.Touch(t.Context(), id, time.Now()); !errors.Is(err, storage.ErrNotFound) {

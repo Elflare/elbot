@@ -27,7 +27,7 @@ func TestCancelledEnqueueCommitsTerminalState(t *testing.T) {
 		return ctx.Err()
 	})
 	req := testRequest(ModeLLM)
-	req.Segments = []Segment{{Kind: SegmentKindImage, URL: item}}
+	req.Segments = []Segment{{Kind: SegmentKindImage, MediaID: item}}
 	if result, err := s.Handle(ctx, "secret", req); err != nil || result.Status != operationresult.Success || result.Data.Status != StatusFailed || result.Data.Error != context.Canceled.Error() {
 		t.Fatal("cancelled enqueue was not recorded", result, err)
 	}
@@ -50,7 +50,7 @@ func TestReportMediaJSONSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, source := range []llm.MessageSegment{
-		{Type: llm.SegmentImage, URL: item},
+
 		{Type: llm.SegmentFile, MediaID: item},
 	} {
 		input, _ := json.Marshal(map[string]any{"report_segments": []llm.MessageSegment{source}})

@@ -404,13 +404,6 @@ func (w *nativeWindow) mediaIDs() []string {
 			add(segment.MediaID)
 		}
 	}
-	for _, item := range w.Items {
-		if item.Type == "function_call" {
-			for _, id := range media.ArgumentMediaIDs(item.Arguments) {
-				add(id)
-			}
-		}
-	}
 	return ids
 }
 

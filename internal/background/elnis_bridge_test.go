@@ -324,7 +324,7 @@ func TestElnisBridgeReportMediaSurvivesWorkspaceRemoval(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendErr := errors.New("offline")
-	svc := newElnisBridgeService(t, b, elnis.Options{SandboxRoot: root, Runner: elnisBridgeRunner{result: `{"completed":true,"need_report":true,"report":"result","report_segments":[{"type":"image","url":"chart.png"}]}`}, Send: func(context.Context, delivery.Target, []delivery.Output) (operationresult.Result[delivery.Receipt], error) {
+	svc := newElnisBridgeService(t, b, elnis.Options{SandboxRoot: root, Runner: elnisBridgeRunner{result: `{"completed":true,"need_report":true,"report":"result","report_segments":[{"type":"image","path":"chart.png"}]}`}, Send: func(context.Context, delivery.Target, []delivery.Output) (operationresult.Result[delivery.Receipt], error) {
 		return operationresult.Result[delivery.Receipt]{}, sendErr
 	}})
 	var queued elnis.QueuedLLMEvent
@@ -381,7 +381,7 @@ func TestElnisBridgeCancelledEnqueueReleasesInput(t *testing.T) {
 	defer cancel()
 	svc.SetLLMEnqueuer(func(ctx context.Context, _ elnis.QueuedLLMEvent) error { cancel(); return ctx.Err() })
 	req := elnisBridgeRequest(elnis.ModeLLM)
-	req.Segments = []elnis.Segment{{Kind: elnis.SegmentKindFile, URL: id}}
+	req.Segments = []elnis.Segment{{Kind: elnis.SegmentKindFile, MediaID: id}}
 	if response, err := svc.Handle(ctx, "secret", req); err != nil || response.Status != operationresult.Success || response.Data.Status != elnis.StatusFailed || response.Data.Error != context.Canceled.Error() {
 		t.Fatal(response, err)
 	}
@@ -557,7 +557,7 @@ func TestQueuedMediaReferencesRecoverAfterInterruption(t *testing.T) {
 	}
 	id := item.Data.ID
 	req := elnisBridgeRequest(elnis.ModeLLM)
-	req.Segments = []elnis.Segment{{Kind: elnis.SegmentKindImage, URL: id}}
+	req.Segments = []elnis.Segment{{Kind: elnis.SegmentKindImage, MediaID: id}}
 	if _, err := s.Handle(ctx, "secret", req); err != nil {
 		t.Fatal(err)
 	}

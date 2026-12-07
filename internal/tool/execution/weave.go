@@ -146,13 +146,9 @@ func (m *Manager) callWeave(ctx context.Context, deps share.RunnerDeps, session 
 	}
 	defer done()
 	child = deps.PrepareToolContext(child, session, call)
-	if rejected := m.checkMediaArguments(child, call); rejected != nil {
-		outcome = *rejected
-	} else {
-		outcome = m.executePrepared(child, call, target, prepared.Data, func() { m.recordCallStarted(child, session.ID, call, target.Source, actor, risk, "tool_weave") })
-		changes.add(call, outcome.Changes)
-		deliverOutputs(child, deps, &outcome)
-	}
+	outcome = m.executePrepared(child, call, target, prepared.Data, func() { m.recordCallStarted(child, session.ID, call, target.Source, actor, risk, "tool_weave") })
+	changes.add(call, outcome.Changes)
+	deliverOutputs(child, deps, &outcome)
 	result = operationresult.Result[string]{Status: outcome.Result.Status, Message: outcome.Result.Message}
 	if result.Status == operationresult.Success {
 		result.Data = llm.SegmentsRawContentText(outcome.Message.Segments)

@@ -177,7 +177,7 @@ func TestReportFileBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	importFile := func(path string) (operationresult.Result[[]delivery.Output], error) {
-		raw, _ := json.Marshal(map[string]any{"report_segments": []map[string]string{{"type": "image", "url": path, "mime_type": "image/png"}}})
+		raw, _ := json.Marshal(map[string]any{"report_segments": []map[string]string{{"type": "image", "path": path, "mime_type": "image/png"}}})
 		parsed, err := background.ParseJSONResult(string(raw))
 		if err != nil {
 			return operationresult.Result[[]delivery.Output]{}, err

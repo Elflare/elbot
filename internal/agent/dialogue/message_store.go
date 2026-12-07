@@ -2,14 +2,12 @@ package dialogue
 
 import (
 	agentshare "elbot/internal/agent/share"
-	"time"
 
 	"context"
 	"errors"
 	"fmt"
 
 	"elbot/internal/llm"
-	"elbot/internal/media"
 	"elbot/internal/storage"
 )
 
@@ -24,18 +22,6 @@ type MessageStore struct {
 }
 
 func (s *MessageStore) Commit(ctx context.Context, commit storage.DialogueCommit, operation string) (err error) {
-	if commit.ToolBatch != nil {
-		seen := map[string]bool{}
-		for _, call := range commit.ToolBatch.Call.ToolCalls {
-			for _, id := range media.ArgumentMediaIDs(call.Arguments) {
-				if seen[id] {
-					continue
-				}
-				seen[id] = true
-				commit.MediaReferences = append(commit.MediaReferences, storage.MediaReference{MediaID: id, OwnerType: "session_tool", OwnerID: commit.SessionID, SessionID: commit.SessionID, Purpose: "input", CreatedAt: time.Now()})
-			}
-		}
-	}
 	for _, message := range commit.MessageRows() {
 		if message == nil {
 			continue

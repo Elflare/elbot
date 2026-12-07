@@ -14,7 +14,7 @@ import (
 
 func TestReportMediaSurvivesWorkspaceRemovalAndRetry(t *testing.T) {
 	ctx := context.Background()
-	runner := &fakeBackgroundRunner{text: `{"completed":true,"need_report":true,"report":"result","report_segments":[{"type":"image","url":"chart.png"}]}`}
+	runner := &fakeBackgroundRunner{text: `{"completed":true,"need_report":true,"report":"result","report_segments":[{"type":"image","path":"chart.png"}]}`}
 	fail := true
 	var sent []delivery.Output
 	s, close := newTestServiceWithRunner(t, runner, func(ctx context.Context, target delivery.Target, outputs []delivery.Output) (delivery.Receipt, error) {

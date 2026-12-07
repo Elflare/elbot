@@ -15,7 +15,7 @@ import (
 )
 
 func TestRecoveredReportUsesPersistedSources(t *testing.T) {
-	result, err := background.ParseJSONResult(`{"completed":true,"need_report":true,"report_segments":[{"type":"file","url":"HtTpS://example.test/Case?token=Case"},{"type":"file","url":"100%.txt"}]}`)
+	result, err := background.ParseJSONResult(`{"completed":true,"need_report":true,"report_segments":[{"type":"file","url":"HtTpS://example.test/Case?token=Case"},{"type":"file","path":"100%.txt"}]}`)
 	if err != nil {
 		t.Fatal(err)
 	}

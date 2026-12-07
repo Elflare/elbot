@@ -207,7 +207,7 @@ func (s *Service) llmPrompt(event Event) string {
 		"** 有投递目标、要求通知或有结果/失败/阻塞需告知 ⇒ need_report=true，report 写自然语言汇报。",
 		"** 最终回复必须是严格 JSON",
 		"** JSON 格式：{\"completed\":true,\"need_report\":false,\"report\":\"\",\"report_segments\":[]}",
-		"** report_segments 可选数组，元素为 {\"type\":\"image|file\",\"url\":\"相对路径\"} 或 {\"type\":\"image|file\",\"url\":\"media:<sha256>\"}，来源二选一。文件路径必须位于当前任务工作目录内",
+		"** report_segments 可选数组，元素的 type 为 image 或 file；path（相对路径）、url（HTTP(S) URL）、media（已有媒体 ID）三选一。文件路径必须位于当前任务工作目录内",
 		"** completed 表示是否完成任务",
 		"~ 使用绝对路径、~、.. 或 cd。",
 		"~ 闲聊",

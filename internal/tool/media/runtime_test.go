@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"elbot/internal/contextinfo"
 	"elbot/internal/media"
+	"elbot/internal/storage"
 	"elbot/internal/testutil/mediatest"
 	"elbot/internal/tool/share"
 	"elbot/internal/workspace"
@@ -100,6 +102,11 @@ func TestMediaCacheReuseRefreshAndRelease(t *testing.T) {
 	if data, err := os.ReadFile(path.Data); err != nil || string(data) != "hello" {
 		t.Fatalf("cache removed: %q %v", data, err)
 	}
+	session := &storage.Session{ID: "input-session", Owner: contextinfo.ActorIdentity{Platform: "cli", ID: "test"}, Platform: "cli", Mode: storage.SessionModeWork}
+	if err := store.CreateSession(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	ctx = contextinfo.WithExecution(ctx, contextinfo.Execution{SessionID: session.ID})
 	private := runtime.NewCall()
 	base := t.TempDir()
 	relative, _, err := private.Export(ctx, item.Data.ID, base)
@@ -132,6 +139,10 @@ func TestMediaCacheReuseRefreshAndRelease(t *testing.T) {
 	refs, err = store.ListMediaIDs(ctx, imported.Data.ID)
 	if err != nil || len(refs) != 0 {
 		t.Fatalf("import references survived close: %v %v", refs, err)
+	}
+	refs, err = store.ListByOwner(ctx, "session_tool", session.ID)
+	if err != nil || len(refs) != 1 || refs[0].MediaID != item.Data.ID || refs[0].SessionID != session.ID {
+		t.Fatalf("verified input reference: %v %v", refs, err)
 	}
 	if _, err := os.Stat(filepath.Join(base, relative)); !os.IsNotExist(err) {
 		t.Fatalf("private export survived: %v", err)

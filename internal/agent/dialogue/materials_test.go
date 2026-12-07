@@ -197,13 +197,11 @@ func TestTextSegmentsRestoreWithoutWhitespaceOrBoundaryChanges(t *testing.T) {
 
 type countedDialogueRepository struct {
 	storage.DialogueRepository
-	commits         int
-	mediaReferences [][]storage.MediaReference
+	commits int
 }
 
 func (r *countedDialogueRepository) CommitDialogue(ctx context.Context, commit storage.DialogueCommit) error {
 	r.commits++
-	r.mediaReferences = append(r.mediaReferences, append([]storage.MediaReference(nil), commit.MediaReferences...))
 	return r.DialogueRepository.CommitDialogue(ctx, commit)
 }
 
@@ -239,7 +237,7 @@ func TestToolBatchSlotsAreVisibleAndUpdatedInOriginalOrder(t *testing.T) {
 		t.Fatalf("initial=%+v error=%v", initial, err)
 	}
 	refs, err := store.ListByOwner(ctx, "session_tool", row.ID)
-	if err != nil || len(refs) != 1 || refs[0].MediaID != item.Data.ID {
+	if err != nil || len(refs) != 0 {
 		t.Fatalf("initial media references=%+v error=%v", refs, err)
 	}
 	item, err = center.ImportBytes(ctx, []byte("prepared tool input"), media.Input{Name: "prepared.bin"}, media.ImportLimits{})
@@ -284,13 +282,8 @@ func TestToolBatchSlotsAreVisibleAndUpdatedInOriginalOrder(t *testing.T) {
 	if repository.commits != 4 {
 		t.Fatalf("commits=%d, want init + 3 results", repository.commits)
 	}
-	for i, want := range []int{1, 1, 0, 0} {
-		if len(repository.mediaReferences[i]) != want {
-			t.Fatalf("commit %d references=%+v, want %d", i, repository.mediaReferences[i], want)
-		}
-	}
 	refs, err = store.ListByOwner(ctx, "session_tool", row.ID)
-	if err != nil || len(refs) != 2 {
-		t.Fatalf("prepared media reference not committed with result: %+v %v", refs, err)
+	if err != nil || len(refs) != 0 {
+		t.Fatalf("prepared arguments were mistaken for media references: %+v %v", refs, err)
 	}
 }

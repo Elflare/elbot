@@ -160,7 +160,7 @@ func TestHookRuntimeHelperProcess(t *testing.T) {
 				if err != nil || json.Unmarshal([]byte(line), &response) != nil || !response.OK {
 					os.Exit(12)
 				}
-				writeHelperResponse(id, map[string]any{"status": "completed", "message": map[string]any{"segments": []map[string]any{{"type": "image", "base64": response.Result.MediaID}}}, "outputs": []map[string]any{{"kind": "image", "url": response.Result.MediaID}}})
+				writeHelperResponse(id, map[string]any{"status": "completed", "message": map[string]any{"segments": []map[string]any{{"type": "image", "media": response.Result.MediaID}}}, "outputs": []map[string]any{{"kind": "image", "media": response.Result.MediaID}}})
 				continue
 			}
 			if helperActor(frame) == (share.ActorContext{Platform: "test", ID: "output"}) {

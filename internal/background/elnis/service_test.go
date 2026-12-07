@@ -690,7 +690,7 @@ func TestRecoverReportsDoesNotResendPersistedReceipt(t *testing.T) {
 }
 
 func TestRunLLMEventReportsSegmentsByRelativePath(t *testing.T) {
-	runner := &fakeBackgroundRunner{text: `{"completed":true,"need_report":true,"report":"见图","report_segments":[{"type":"image","url":"chart.png"}]}`}
+	runner := &fakeBackgroundRunner{text: `{"completed":true,"need_report":true,"report":"见图","report_segments":[{"type":"image","path":"chart.png"}]}`}
 	sent := []delivery.Kind{}
 	service, cleanup := newTestServiceWithRunner(t, runner, func(ctx context.Context, target delivery.Target, outputs []delivery.Output) (delivery.Receipt, error) {
 		for _, output := range outputs {
@@ -724,7 +724,7 @@ func TestRunLLMEventReportsSegmentsByRelativePath(t *testing.T) {
 }
 
 func TestRunLLMEventRejectsAbsoluteReportSegmentPath(t *testing.T) {
-	runner := &fakeBackgroundRunner{text: `{"completed":true,"need_report":true,"report":"见图","report_segments":[{"type":"image","url":"/tmp/chart.png"}]}`}
+	runner := &fakeBackgroundRunner{text: `{"completed":true,"need_report":true,"report":"见图","report_segments":[{"type":"image","path":"/tmp/chart.png"}]}`}
 	service, cleanup := newTestServiceWithRunner(t, runner, func(ctx context.Context, target delivery.Target, outputs []delivery.Output) (delivery.Receipt, error) {
 		return delivery.Receipt{}, nil
 	})
