@@ -142,11 +142,11 @@ normal_max_units = 300
 
 ## Provider Configuration
 
-Provider is written in `providers.toml`:
+Providers are configured in `providers.toml`:
 
 ```toml
 [providers.deepseek]
-api_mode = "chat"                  # Optional: chat / response, defaults to chat
+api_mode = "chat"                  # Optional: chat / response / gemini, defaults to chat
 base_url = "https://api.deepseek.com"
 api_key_env = "DEEPSEEK_API_KEY"
 proxy = ""                          # Optional, HTTP/SOCKS5 proxy address
@@ -167,14 +167,14 @@ default_context_window = 256000
 
 | Field | Description |
 | --- | --- |
-| `api_mode` | `chat` (default) or `response`, corresponding to Chat Completions and Responses API, respectively. |
-| `base_url` | Provider API base address. |
-| `api_key_env` | Points to an environment variable name (recommended for saving keys). |
-| `proxy` | Supports `http://` and `socks5://`; Connects directly when omitted or left blank, and **does not inherit** the process's `HTTP_PROXY` / `HTTPS_PROXY`. Applies to both the model list and chat requests. |
-| `models` | A manually supplemented list of model names, used when the model list interface cannot retrieve them. |
+| `api_mode` | `chat` (default), `response`, `gemini`, corresponding to Chat Completions, Responses, and Gemini Developer API respectively. |
+| `base_url` | Provider API base URL. |
+| `api_key_env` | Points to the environment variable name (recommended way to store keys). |
+| `proxy` | Supports `http://` and `socks5://`; connects directly if omitted or left empty, and **does not inherit** the process's `HTTP_PROXY` / `HTTPS_PROXY`. Applies to both model list and chat requests. |
+| `models` | A manually supplemented list of model names, used when the model list interface fails to retrieve them. |
 | `model_configs."<model>"` | Configure `context_window` and `extra_payload` for a single model; both are optional. |
-| `extra_payload` | Shared between Provider level and model level; fill in the native parameters supported by the API / model according to `api_mode`, which will eventually be merged into the LLM request JSON. |
-| `[model_metadata].default_context_window` | Global fallback value, defaults to `256000`; used when `model_configs` has no `context_window` configured. |
+| `extra_payload` | Shared between Provider and model levels; fill in native parameters supported by the API/model according to the `api_mode`, which are eventually merged into the LLM request JSON. |
+| `[model_metadata].default_context_window` | Global fallback value, defaults to `256000`; used when `context_window` is not configured in `model_configs`. |
 
 ### Supplementary Notes for Responses
 
@@ -193,14 +193,15 @@ extra_payload = { store = false, reasoning = { effort = "medium" } }
 
 ### Session Protocol Locking
 
-The protocol and provider of an existing Session are fixed during the first conversation. The provider refers to the node name of `[providers.<name>]`.
+The protocol and provider of an existing session are fixed during the first conversation. The provider refers to the node name of `[providers.<name>]`.
 
 | Session Type | Switchable Range |
 | --- | --- |
 | Chat | Any Chat provider |
 | Responses | Responses models under the same node |
+| Gemini | Gemini models under the same node |
 
-A new Session must be created when crossing protocols or Responses providers. When the same node `base_url` changes, Responses rebuilds the chain using complete local native materials.
+When crossing protocols or crossing Responses/Gemini providers, a new session must be created. When the `base_url` of the same node changes, Responses rebuilds the chain using complete local native materials.
 
 ## Built-in Web Tool Configuration
 
