@@ -29,9 +29,9 @@ func (r *Registry) binding(apiType llm.APIType) (Binding, error) {
 	return binding, nil
 }
 
-func (r *Registry) LoopFor(apiType llm.APIType) (agentshare.Loop, error) {
+func (r *Registry) ProtocolFor(apiType llm.APIType) (agentshare.Protocol, error) {
 	binding, err := r.binding(apiType)
-	return binding.Loop, err
+	return binding.Protocol, err
 }
 
 func (r *Registry) CompactorFor(origin llm.Origin) (contextmgr.Compactor, error) {

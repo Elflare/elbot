@@ -12,7 +12,7 @@ import (
 // configured providers and their clients.
 type Binding struct {
 	APIType   llm.APIType // Protocol whose conversation material these capabilities handle.
-	Loop      agentshare.Loop
+	Protocol  agentshare.Protocol
 	Compactor contextmgr.Compactor
 	Material  session.MaterialPreparer
 }

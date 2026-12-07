@@ -65,16 +65,6 @@ type LoopInput struct {
 	StartedAt time.Time
 }
 
-// Each prepared loop keeps its own typed protocol state for this turn.
-type Loop interface {
-	CheckSelection(modelmgr.Selection) operationresult.Result[struct{}]
-	PrepareTurn(context.Context, TurnMaterials) (operationresult.Result[PreparedLoop], error)
-}
-type PreparedLoop interface {
-	InputCommitter() MessageCommitter
-	PrepareInput(context.Context, context.Context, LoopInput, Output) (operationresult.Result[storage.DialogueCommit], error)
-	RunLoop(Output) (operationresult.Result[LoopResult], error)
-}
 type LoopResult struct {
 	Outcome   Outcome
 	Commit    ReplyCommitInput
@@ -316,7 +306,8 @@ func MessageContent(segments []llm.MessageSegment) string {
 }
 
 type PreparedTurn interface {
-	PrepareTurn(context.Context) (operationresult.Result[PreparedLoop], error)
+	CheckSelection(modelmgr.Selection) operationresult.Result[struct{}]
+	PrepareTurn(context.Context) (TurnMaterials, operationresult.Result[ProtocolTurn], error)
 }
 
 type CallInput struct {
@@ -339,8 +330,10 @@ type CallObservation interface {
 	Publish(context.Context, error)
 }
 
-// ToolTranscriptCommitter retains ordered results for the current Chat batch.
+// ToolTranscriptCommitter supplies native additions; Dialogue writes the transaction.
 type ToolTranscriptCommitter interface {
-	tool.ToolCommitter
-	Committed() []llm.LLMMessage
+	Begin(*storage.ToolBatch) (storage.NativeCommit, error)
+	Committed(storage.NativeCommit) // Update the cursor only after the batch transaction succeeds.
+	Prepared(context.Context, int, llm.ToolCallRequest) error
+	Result(int, []llm.MessageSegment, *storage.ToolResultCommit) (storage.NativeCommit, error)
 }

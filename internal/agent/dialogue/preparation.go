@@ -11,6 +11,7 @@ import (
 	"elbot/internal/logging"
 	"elbot/internal/media"
 	"elbot/internal/operationresult"
+	runtimestatus "elbot/internal/runtime"
 	"elbot/internal/storage"
 	"elbot/internal/tool"
 	"encoding/json"
@@ -125,4 +126,46 @@ func (p *Preparer) PrepareInput(ctx context.Context, in agentshare.LoopInput, us
 		return nil, nil, false, err
 	}
 	return archived[0].Segments, tools, ruleCard != "", nil
+}
+
+func (r *Runner) prepareInput(s *LoopState, m agentshare.TurnMaterials) (storage.DialogueCommit, []llm.LLMMessage, []llm.ToolSchema, error) {
+	r.Status.Record(s.Ctx, runtimestatus.Snapshot{SessionID: s.Session.ID, Phase: runtimestatus.PhasePreparing,
+		Provider: s.Selection.Provider, Model: s.Selection.Model, Mode: s.Session.Mode, TurnStartedAt: s.StartedAt, StageStartedAt: s.StartedAt})
+	user := m.UserMessage
+	rows := append([]storage.Message(nil), m.Loaded.Messages...)
+	for _, report := range m.Input.Reports {
+		rows = append(rows, *report)
+	}
+	if user != nil {
+		rows = append(rows, *user)
+	}
+	messages, err := (PromptBuilder{System: r.System}).Build(s.RequestCtx, PromptBuildRequest{
+		Session: s.Session, Scope: r.Scope(s.RequestCtx), Messages: rows, Summary: m.Loaded.Summary,
+	})
+	if err != nil {
+		return storage.DialogueCommit{}, nil, nil, err
+	}
+	tools, err := r.LoopDeps.Tools.Schemas(s.RequestCtx, s.Session)
+	if err != nil {
+		return storage.DialogueCommit{}, nil, nil, err
+	}
+	if user == nil {
+		return m.InputCommit(nil, false), messages, tools, nil
+	}
+	segments, tools, rules, err := r.Preparer.PrepareInput(s.RequestCtx, s.LoopInput, user, m.Input.PlatformText, m.Input.Segments, messages, tools, m.Input.NeedsElyphRules)
+	if err != nil {
+		return storage.DialogueCommit{}, nil, nil, err
+	}
+	commit := m.InputCommit(segments, rules)
+	if m.Loaded.Summary != nil {
+		firstUser := 0
+		for messages[firstUser].Role != llm.RoleUser {
+			firstUser++
+		}
+		if firstUser == len(messages)-1 {
+			segments = llm.PrependSegmentText(segments, summaryUserPrefix(m.Loaded.Summary.Summary))
+		}
+	}
+	messages[len(messages)-1].Segments = segments
+	return commit, messages, tools, nil
 }

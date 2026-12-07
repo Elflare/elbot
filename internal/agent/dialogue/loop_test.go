@@ -1,4 +1,4 @@
-package share_test
+package dialogue_test
 
 import (
 	"context"
@@ -27,9 +27,9 @@ func TestLoopRefreshAcrossTakeover(t *testing.T) {
 	row := live.row
 	selected := modelmgr.Selection{Origin: llm.Origin{APIType: llm.APITypeChat, Provider: "test"}}
 	selected.Model = "background"
-	state := share.NewLoopState(t.Context(), t.Context(), share.LoopInput{Session: &row, Selection: selected})
+	state := dialogue.NewLoopState(t.Context(), t.Context(), share.LoopInput{Session: &row, Selection: selected})
 	selections, refreshes := 0, 0
-	deps := share.LoopDeps{View: dialogue.ExecutionView{Sessions: live}, SelectionForTurn: func(context.Context, *storage.Session) modelmgr.Selection {
+	deps := dialogue.LoopDeps{View: dialogue.ExecutionView{Sessions: live}, SelectionForTurn: func(context.Context, *storage.Session) modelmgr.Selection {
 		selections++
 		selected.Model = "foreground"
 		return selected
@@ -94,8 +94,8 @@ func (b *skippedBatch) Flush(context.Context) error { b.flushed = true; return n
 
 func TestLoopToolLimitPairsSkippedResults(t *testing.T) {
 	route := &oneRound{ToolExecutor: &dialogue.ToolExecutor{MaxRounds: 1}}
-	deps := share.LoopDeps{Turns: route, Tools: route}
-	state := share.NewLoopState(t.Context(), t.Context(), share.LoopInput{Session: &storage.Session{ID: "session"}})
+	deps := dialogue.LoopDeps{Turns: route, Tools: route}
+	state := dialogue.NewLoopState(t.Context(), t.Context(), share.LoopInput{Session: &storage.Session{ID: "session"}})
 	calls := []llm.ToolCallRequest{{ID: "a", Name: "first"}, {ID: "b", Name: "second"}}
 	batch := new(skippedBatch)
 	for _, wantLimit := range []bool{false, true} {

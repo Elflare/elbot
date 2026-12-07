@@ -37,9 +37,7 @@ func (*callObservationStub) Publish(context.Context, error)               {}
 func TestCallOnceCollectsReasoningDeltasForHistory(t *testing.T) {
 	caller := &Caller{}
 	observation := &callObservationStub{}
-	stream := delivery.StreamFunc(func(context.Context, delivery.StreamEvent) (delivery.Receipt, error) {
-		return delivery.Receipt{}, nil
-	})
+	stream := func(delivery.StreamEvent) error { return nil }
 	result, err := caller.callOnce(t.Context(), reasoningStreamer{chunks: []chatcompletions.Chunk{
 		{DeltaReasoningContent: "先检查"},
 		{DeltaReasoningContent: "再回答"},
@@ -59,9 +57,7 @@ func TestCallOnceReturnsPartialReasoningOnlyWithFailedAttempt(t *testing.T) {
 	result, err := caller.callOnce(t.Context(), reasoningStreamer{chunks: []chatcompletions.Chunk{
 		{DeltaReasoningContent: "partial"},
 		{Error: want},
-	}}, chatcompletions.Request{}, &callObservationStub{}, delivery.StreamFunc(func(context.Context, delivery.StreamEvent) (delivery.Receipt, error) {
-		return delivery.Receipt{}, nil
-	}), false)
+	}}, chatcompletions.Request{}, &callObservationStub{}, func(delivery.StreamEvent) error { return nil }, false)
 	if !errors.Is(err, want) || result.ReasoningContent != "partial" {
 		t.Fatalf("failed attempt = %+v, err=%v", result, err)
 	}

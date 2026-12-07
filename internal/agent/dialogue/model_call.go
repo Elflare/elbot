@@ -53,8 +53,7 @@ func (c *CallProcessor) Call(
 	messages []llm.LLMMessage, tools []llm.ToolSchema,
 	pending *agentshare.PendingInput, persistence agentshare.MessageCommitter,
 	stream delivery.MessageStream, summarizing bool,
-	prepare func(context.Context, agentshare.CallInput) (operationresult.Result[struct{}], error),
-	attempt func(context.Context, agentshare.CallObservation) (operationresult.Result[agentshare.CallOutput], error),
+	prepare func(context.Context, agentshare.CallInput) (operationresult.Result[agentshare.PreparedCall], error),
 ) (operationresult.Result[agentshare.CallOutput], error) {
 	startedAt := time.Now()
 	observation := c.Begin(session.ID, selection)
@@ -64,6 +63,9 @@ func (c *CallProcessor) Call(
 		return operationresult.Result[agentshare.CallOutput]{}, err
 	}
 	prepared, err := prepare(ctx, input)
+	if prepared.Data.Release != nil {
+		defer prepared.Data.Release(ctx)
+	}
 	if err != nil {
 		observation.Publish(ctx, err)
 		return operationresult.Result[agentshare.CallOutput]{}, err
@@ -83,7 +85,24 @@ func (c *CallProcessor) Call(
 		}
 		retrying = true
 		defer func() { observation.Publish(ctx, err) }()
-		return attempt(ctx, observation)
+		emit := func(event delivery.StreamEvent) error {
+			_, err := stream.Send(ctx, event)
+			switch event.Type {
+			case delivery.StreamReasoningDelta, delivery.StreamReasoningDone:
+				return nil // Reasoning preview is best-effort.
+			default:
+				if err != nil {
+					observation.Event().Err = err
+					observation.LogRecord().ResultStatus = events.LogStatus(err)
+				}
+				return err
+			}
+		}
+		result, err = prepared.Data.Attempt(ctx, emit, observation)
+		if err != nil || result.Status != operationresult.Success {
+			return result, err
+		}
+		return result, emit(delivery.StreamEvent{Type: delivery.StreamFinish})
 	}, selection)
 	if err != nil {
 		completed := observation.Event()
@@ -101,6 +120,7 @@ func (c *CallProcessor) Call(
 	if err != nil {
 		return operationresult.Result[agentshare.CallOutput]{}, err
 	}
+	final.SourceText = data.SourceText
 	return operationresult.Result[agentshare.CallOutput]{Status: operationresult.Success, Data: final}, nil
 }
 
@@ -211,6 +231,7 @@ func (c *CallProcessor) PrepareCall(ctx context.Context, session *storage.Sessio
 	}
 	if summarizing {
 		input.ToolChoice = "none"
+		input.RequestMessages[0].Segments = append(input.RequestMessages[0].Segments, llm.TextSegments("\n\n已达到工具调用轮数上限，请根据已有结果总结当前进度，不再调用工具。")...)
 	} else {
 		result, err := c.prepareRequestHook(ctx, session, selection, pending, input.RequestMessages, tools)
 		if err != nil {

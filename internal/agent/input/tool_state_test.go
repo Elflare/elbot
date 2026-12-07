@@ -3,7 +3,6 @@ package input
 import toolshare "elbot/internal/tool/share"
 
 import (
-	chatroute "elbot/internal/agent/chat"
 	"elbot/internal/agent/dialogue"
 	agentshare "elbot/internal/agent/share"
 	"elbot/internal/operationresult"
@@ -36,10 +35,10 @@ type promptProbeExecution struct {
 }
 
 func (e *promptProbeExecution) AcceptInput(ctx context.Context, row *storage.Session, _ string) (context.Context, operationresult.Result[agentshare.InputDisposition], error) {
-	messages, err := (chatroute.PromptBuilder{System: dialogue.NewSystemPromptManager(
+	messages, err := (dialogue.PromptBuilder{System: dialogue.NewSystemPromptManager(
 		dialogue.SoulSystemPromptSource{Soul: dialogue.StaticSoulProvider{Prompt: "BASE SOUL"}},
 		dialogue.ToolNamesSystemPromptSource{Tools: contextToolNameProvider{}},
-	)}).Build(ctx, chatroute.PromptBuildRequest{Session: row})
+	)}).Build(ctx, dialogue.PromptBuildRequest{Session: row})
 	if err != nil {
 		return ctx, operationresult.Result[agentshare.InputDisposition]{}, err
 	}

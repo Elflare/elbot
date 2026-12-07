@@ -55,12 +55,12 @@ rg -n '^<!-- locator:tool-flow -->$' devdocs/code-map.md devdocs/architecture.md
 
 - `input/`：`message.go` 输入分发；`input.go` 输入准备；`background.go` 后台输入；`inbound_media.go` 入站媒体。
 - `execution/`：`execution.go` 执行协调；`execution_run.go` 跨轮运行；`execution_admission.go` 准入；`execution_input.go` 输入处理；`execution_lifecycle.go` 关闭。
-- `dialogue/`：`runner.go` 单轮编排；`preparation.go` 准备；`materials.go` 消息投影；`model_call.go` 公共模型协作。
+- `dialogue/`：`runner.go` 单轮编排；`loop.go` 公共模型／工具循环；`preparation.go` 输入准备；`model_call.go` 模型调用。
 - `dialogue/`：`message_store.go` 消息存储；`commit.go` 工具结果提交；`reply_commit.go` 回复提交。
-- `chat/`：Chat 循环、历史与摘要。
-- `responses/`：`loop.go` 循环；`model_call.go` 模型调用；`native_call.go` 原生流与归档；`continuation.go` 续接恢复。
+- `chat/`：Chat 请求与流式响应适配、文本摘要。
+- `responses/`：`loop.go` 协议适配；`model_call.go` 请求与响应投影；`native_call.go` 原生流与归档；`continuation.go` 续接恢复。
 - `responses/`：`context.go` 原生窗口；`input.go` 请求；`persistence.go` 持久化；`tool_inputs.go` 工具声明；`input_format.go` 输入格式。
-- `share/`：`dialogue.go` 公共对话契约；`hooks.go` Hook 载荷；`segments.go` 消息片段。
+- `share/`：`dialogue.go` 公共对话契约；`loop.go` 协议契约；`hooks.go` Hook 载荷；`segments.go` 消息片段。
 - `background.go`：后台执行、复制、清理及接管查询。
 
 <!-- locator:protocol-routing -->

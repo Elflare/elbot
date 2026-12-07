@@ -102,6 +102,9 @@ func NewSupervisor(ctx context.Context, cfg *config.Config, deps SupervisorDeps)
 		View:              view,
 	})
 	newMessageID := storage.IDSequence(deps.Store.NextIDSequence).MessageID
+	selectionForTurn := func(ctx context.Context, row *storage.Session) modelmgr.Selection {
+		return modelmgr.SelectionForTurn(ctx, deps.Models, row)
+	}
 	runner := dialogue.NewRunner(dialogue.RunnerDeps{
 		NewMessageID:         newMessageID,
 		Status:               status,
@@ -123,42 +126,18 @@ func NewSupervisor(ctx context.Context, cfg *config.Config, deps SupervisorDeps)
 		Memory:               deps.Tools,
 		Preloader:            deps.Tools,
 		View:                 view,
+		SelectionForTurn:     selectionForTurn,
+		Scope:                identity.Scope,
 	})
-	selectionForTurn := func(ctx context.Context, row *storage.Session) modelmgr.Selection {
-		return modelmgr.SelectionForTurn(ctx, deps.Models, row)
-	}
-	shared := agentshare.LoopDeps{NewMessageID: newMessageID, SelectionForTurn: selectionForTurn,
-		View: view, Turns: m.turns, Tools: runner.Preparer.Tools}
-	chat := chatroute.NewLoop(chatroute.LoopDeps{
-		Shared:   shared,
-		Identity: identity,
-		NewToolTranscriptCommitter: func() agentshare.ToolTranscriptCommitter {
-			return &dialogue.ToolTranscriptCommitter{Messages: runner.Messages}
-		},
-		Status:   status,
-		Preparer: runner.Preparer,
-		Messages: runner.Messages,
-		Caller: &chatroute.Caller{
-			Calls: runner.Calls, Messages: runner.Messages, Preparer: runner.Preparer,
-		},
-		PromptBuilder: chatroute.PromptBuilder{System: runner.System},
-	}, &chatroute.Compactor{
+	chat := chatroute.NewLoop(chatroute.LoopDeps{Caller: &chatroute.Caller{Preparer: runner.Preparer}}, &chatroute.Compactor{
 		ToolCalls: deps.Store,
 		Models:    deps.Models,
 		Loader:    contextmgr.Loader{Store: deps.Store},
 	})
 	response := responseroute.NewLoop(responseroute.LoopDeps{
-		Shared:      shared,
-		Identity:    identity,
-		Gate:        runner.Messages.Gate,
-		SessionRows: deps.Store,
-		Status:      status,
-		Repository:  deps.Store,
-		Preparer:    runner.Preparer,
-		Messages:    runner.Messages,
-		Calls:       runner.Calls,
-		System:      runner.System,
-	})
+		Gate: runner.Messages.Gate, SessionRows: deps.Store, Repository: deps.Store,
+		Preparer: runner.Preparer, Messages: runner.Messages,
+	}, &responseroute.Compactor{View: view, System: runner.System, Identity: identity})
 	bindProtocolRoutes(m.routes, chat, response)
 	execution := agentexecution.NewExecutionCoordinator(ctx, agentexecution.ExecutionCoordinatorDeps{
 		AppendConfirmation: delivery.Confirmation{Actions: agentconfirmation.AppendConfirmationActions(commandText)},
@@ -270,6 +249,6 @@ func (c fileRollbackCapabilities) RollbackByID(ctx context.Context, id uint64) (
 }
 
 func bindProtocolRoutes(registry *routes.Registry, chat *chatroute.Loop, response *responseroute.Loop) {
-	registry.Register(routes.Binding{APIType: llm.APITypeChat, Loop: chat, Compactor: chat.Compactor(), Material: chat.Material()})
-	registry.Register(routes.Binding{APIType: llm.APITypeResponse, Loop: response, Compactor: response.Compactor(), Material: response.Material()})
+	registry.Register(routes.Binding{APIType: llm.APITypeChat, Protocol: chat, Compactor: chat.Compactor(), Material: chat.Material()})
+	registry.Register(routes.Binding{APIType: llm.APITypeResponse, Protocol: response, Compactor: response.Compactor(), Material: response.Material()})
 }

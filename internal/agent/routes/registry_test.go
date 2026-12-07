@@ -24,6 +24,7 @@ import (
 	"elbot/internal/session"
 	"elbot/internal/storage"
 	"elbot/internal/testutil/mediatest"
+	"elbot/internal/tool"
 	"elbot/internal/turn"
 )
 
@@ -49,7 +50,7 @@ func (*testLoop) CheckSelection(modelmgr.Selection) operationresult.Result[struc
 	return operationresult.Result[struct{}]{Status: operationresult.Success}
 }
 
-func (l *testLoop) PrepareTurn(ctx context.Context, materials agentshare.TurnMaterials) (operationresult.Result[agentshare.PreparedLoop], error) {
+func (l *testLoop) PrepareTurn(ctx context.Context, materials agentshare.TurnMaterials) (operationresult.Result[agentshare.ProtocolTurn], error) {
 	if contextinfo.RootRequestIDFromContext(ctx) == "" {
 		l.t.Fatal("materials loaded without request registration")
 	}
@@ -57,34 +58,46 @@ func (l *testLoop) PrepareTurn(ctx context.Context, materials agentshare.TurnMat
 		l.t.Fatalf("preparation model facts = %+v, %v", model, ok)
 	}
 	l.prepared++
-	return operationresult.Result[agentshare.PreparedLoop]{Status: operationresult.Success, Data: &testPrepared{loop: l, user: materials.UserMessage}}, nil
-}
-
-type testPrepared struct {
-	agentshare.LoopState
-	loop *testLoop
-	user *storage.Message
-}
-
-func (p *testPrepared) InputCommitter() agentshare.MessageCommitter {
-	return p.loop.messages.Committer("append_turn_input")
-}
-
-func (p *testPrepared) PrepareInput(_, requestCtx context.Context, in agentshare.LoopInput, _ agentshare.Output) (operationresult.Result[storage.DialogueCommit], error) {
-	if contextinfo.RootRequestIDFromContext(requestCtx) != in.RequestID {
-		p.loop.t.Fatal("preparation lost parent request")
+	protocol := agentshare.ProtocolTurn{
+		PrepareCall: func(ctx context.Context, in agentshare.LoopInput, input agentshare.CallInput) (operationresult.Result[agentshare.PreparedCall], error) {
+			if contextinfo.RootRequestIDFromContext(ctx) != in.RequestID || llm.SegmentsContentText(input.Messages[len(input.Messages)-1].Segments) != "canonical input" {
+				l.t.Fatal("protocol did not receive prepared request materials")
+			}
+			return operationresult.Result[agentshare.PreparedCall]{Status: operationresult.Success, Data: agentshare.PreparedCall{Attempt: func(_ context.Context, _ func(delivery.StreamEvent) error, _ agentshare.CallObservation) (operationresult.Result[agentshare.CallOutput], error) {
+				l.ran++
+				return operationresult.Result[agentshare.CallOutput]{Status: operationresult.Success, Data: agentshare.CallOutput{Text: "source reply", SourceText: "source reply", Usage: &llm.Usage{TotalTokens: new(int64(7))}}}, nil
+			}}}, nil
+		},
 	}
-	p.LoopState = agentshare.NewLoopState(requestCtx, requestCtx, in)
-	p.user.Content = "canonical input"
-	return operationresult.Result[storage.DialogueCommit]{Status: operationresult.Success, Data: storage.DialogueCommit{SessionID: in.Session.ID, Messages: []*storage.Message{p.user}}}, nil
+	return operationresult.Result[agentshare.ProtocolTurn]{Status: operationresult.Success, Data: protocol}, nil
 }
 
-func (p *testPrepared) RunLoop(out agentshare.Output) (operationresult.Result[agentshare.LoopResult], error) {
-	p.loop.ran++
-	p.Selection.Model = "final-model"
-	return operationresult.Result[agentshare.LoopResult]{Status: operationresult.Success, Data: agentshare.LoopResult{Outcome: agentshare.Completed, Selection: p.Selection, Usage: &llm.Usage{TotalTokens: func() *int64 { n := int64(7); return &n }()},
-		Commit: agentshare.ReplyCommitInput{Stream: out.StartStream(p.RequestCtx), Session: p.Session, Text: "stored reply", RawText: "source reply", PlatformText: "visible reply"}}}, nil
+type testToolRunner struct{ *dialogue.ToolExecutor }
+
+func (testToolRunner) Schemas(context.Context, *storage.Session) ([]llm.ToolSchema, error) {
+	return nil, nil
 }
+
+type testHooks struct{}
+
+func (testHooks) LLMTurnPrepared(context.Context, agentshare.Session, agentshare.LLMInput) (agentshare.LLMInputResult, error) {
+	return agentshare.LLMInputResult{Segments: llm.TextSegments("canonical input")}, nil
+}
+func (testHooks) LLMRequestPrepared(_ context.Context, _ agentshare.Session, in agentshare.LLMInput) (agentshare.LLMInputResult, error) {
+	return agentshare.LLMInputResult{Segments: in.Message.Segments, Tools: in.Tools}, nil
+}
+func (testHooks) LLMResponseReceived(_ context.Context, _ agentshare.Session, in agentshare.LLMResponse) (agentshare.LLMResponseResult, error) {
+	return agentshare.LLMResponseResult{Text: "visible reply", SourceText: in.SourceText, Usage: in.Usage}, nil
+}
+func (testHooks) ErrorOccurred(context.Context, agentshare.Session, agentshare.LLMResponse, error) {}
+
+type testToolManager struct{ *tool.Supervisor }
+
+func (testToolManager) FilterSchemas(_ context.Context, schemes []llm.ToolSchema) ([]llm.ToolSchema, error) {
+	return schemes, nil
+}
+
+func (testToolManager) DecodeState(string) (tool.State, error) { return tool.State{}, nil }
 
 type testCompactor struct{ calls int }
 
@@ -146,8 +159,8 @@ func TestRegisteredProtocolUsesCommonTurnAndCompaction(t *testing.T) {
 	loop, compactor := &testLoop{t: t, messages: &dialogue.MessageStore{NewMessageID: testutil.IDSequence().MessageID, Dialogues: store, Gate: &dialogue.CommitGate{Sessions: sessions, Turns: turns, View: dialogue.ExecutionView{Sessions: store}}}}, &testCompactor{}
 	origin := llm.Origin{Provider: "test-provider", APIType: testProtocol, BaseURL: "https://test.invalid"}
 	client := &testClient{}
-	registry.Register(routes.Binding{APIType: testProtocol, Loop: loop, Compactor: compactor})
-	registry.Register(routes.Binding{APIType: llm.APITypeChat, Loop: &testLoop{t: t}})
+	registry.Register(routes.Binding{APIType: testProtocol, Protocol: loop, Compactor: compactor})
+	registry.Register(routes.Binding{APIType: llm.APITypeChat, Protocol: &testLoop{t: t}})
 	registered, err := sessions.RegisterOrigin(ctx, row.ID, origin)
 	if err != nil || registered.Status != operationresult.Success {
 		t.Fatalf("register origin: %+v %v", registered, err)
@@ -155,10 +168,16 @@ func TestRegisteredProtocolUsesCommonTurnAndCompaction(t *testing.T) {
 	row = registered.Data
 	contexts := contextmgr.New(contextmgr.Options{Store: store, Compactors: registry})
 	out := &testOutput{t: t, messages: store}
-	runner := &dialogue.Runner{Status: testStatus{}, Routes: registry, Preparer: &dialogue.Preparer{NewMessageID: testutil.IDSequence().MessageID, Contexts: contexts, Media: mediatest.New(t, media.MediaCenterDeps{Store: store}, t.TempDir())},
+	view := dialogue.ExecutionView{Sessions: store}
+	pre := &dialogue.Preparer{NewMessageID: testutil.IDSequence().MessageID, Contexts: contexts, Media: mediatest.New(t, media.MediaCenterDeps{Store: store}, t.TempDir()), Hooks: testHooks{}, Tools: &dialogue.ToolExecutor{Manager: testToolManager{}}}
+	runner := &dialogue.Runner{Status: testStatus{}, Routes: registry, Preparer: pre,
+		Calls:    &dialogue.CallProcessor{Preparer: pre, Hooks: testHooks{}, Tools: pre.Tools},
+		System:   dialogue.NewSystemPromptManager(dialogue.SoulSystemPromptSource{Soul: dialogue.StaticSoulProvider{Prompt: "SOUL"}}),
+		Scope:    func(context.Context) session.Scope { return session.Scope{} },
+		LoopDeps: dialogue.LoopDeps{View: view, Turns: turns, Tools: testToolRunner{}},
 		Messages: loop.messages,
 		Replies:  &dialogue.ReplyCommitter{NewMessageID: testutil.IDSequence().MessageID, Persistence: loop.messages.Committer("append_assistant_message"), Output: out},
-		Turns:    turn.NewSupervisor(testutil.IDSequence()), View: dialogue.ExecutionView{Sessions: store}}
+		Turns:    turns, View: view}
 	in := agentshare.TurnInput{
 		Session:   row,
 		Text:      "incoming",
@@ -177,7 +196,7 @@ func TestRegisteredProtocolUsesCommonTurnAndCompaction(t *testing.T) {
 		t.Fatalf("common execution failed: %+v / %v", operation, err)
 	}
 	result := operation.Data
-	if model, ok := contextinfo.ModelFromContext(finalCtx); !ok || model.Model != "final-model" || result.Selection.Model != model.Model {
+	if model, ok := contextinfo.ModelFromContext(finalCtx); !ok || model.Model != "m" || result.Selection.Model != model.Model {
 		t.Fatalf("lost loop selection: final context=%+v result=%+v", model, result.Selection)
 	}
 	if result.Outcome != agentshare.Completed || result.Committed.MessageID == "" || result.Usage == nil || (result.Usage.TotalTokens == nil || *result.Usage.TotalTokens != 7) {
@@ -187,11 +206,8 @@ func TestRegisteredProtocolUsesCommonTurnAndCompaction(t *testing.T) {
 		t.Fatalf("wrong route or delivery: prepared=%d ran=%d sent=%v", loop.prepared, loop.ran, out.sent)
 	}
 	rows, err := store.ListSessionMessages(ctx, row.ID)
-	if err != nil || len(rows) != 2 || rows[1].Content != "stored reply" {
+	if err != nil || len(rows) != 2 || rows[1].Content != "source reply" {
 		t.Fatalf("common commit lost canonical reply: %+v / %v", rows, err)
-	}
-	if rows[1].SourceContent != "source reply" {
-		t.Fatalf("source content = %q", rows[1].SourceContent)
 	}
 	// Source ownership chooses the compactor even when the target selection
 	// belongs to a different provider and wire protocol.
@@ -203,21 +219,21 @@ func TestRegisteredProtocolUsesCommonTurnAndCompaction(t *testing.T) {
 
 func TestRegistryRejectsUnknownProtocol(t *testing.T) {
 	registry := routes.New()
-	if _, err := registry.LoopFor("unknown"); err == nil {
+	if _, err := registry.ProtocolFor("unknown"); err == nil {
 		t.Fatal("unknown protocol accepted")
 	}
 }
 func TestProtocolRoutesKeepHistoricalSourceCapabilities(t *testing.T) {
 	registry := routes.New()
 	loop, compactor := &testLoop{t: t}, &testCompactor{}
-	registry.Register(routes.Binding{APIType: llm.APITypeChat, Loop: loop, Compactor: compactor, Material: session.DisplayMaterial{}})
+	registry.Register(routes.Binding{APIType: llm.APITypeChat, Protocol: loop, Compactor: compactor, Material: session.DisplayMaterial{}})
 	registry.Register(routes.Binding{APIType: llm.APITypeResponse})
 	for _, origin := range []llm.Origin{
 		{APIType: llm.APITypeChat},
 		{Provider: "removed", APIType: llm.APITypeChat, BaseURL: "https://old.invalid"},
 		{Provider: "renamed", APIType: llm.APITypeChat, BaseURL: "https://new.invalid"},
 	} {
-		if got, err := registry.LoopFor(origin.APIType); err != nil || got != loop {
+		if got, err := registry.ProtocolFor(origin.APIType); err != nil || got != loop {
 			t.Fatalf("loop: %v", err)
 		}
 		if got, err := registry.CompactorFor(origin); err != nil || got != compactor {

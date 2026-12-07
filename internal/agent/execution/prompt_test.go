@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	chatroute "elbot/internal/agent/chat"
 	"elbot/internal/agent/dialogue"
 	agentshare "elbot/internal/agent/share"
 	"elbot/internal/config"
@@ -265,7 +264,7 @@ func TestFileSoulProviderReloadsWhenFileChanges(t *testing.T) {
 
 func TestPromptBuilderMergesToolNamesIntoSingleSystemMessage(t *testing.T) {
 	builder := newTestPromptBuilder("SOUL", "shell")
-	messages, err := builder.Build(context.Background(), chatroute.PromptBuildRequest{Session: &storage.Session{Mode: storage.SessionModeWork}})
+	messages, err := builder.Build(context.Background(), dialogue.PromptBuildRequest{Session: &storage.Session{Mode: storage.SessionModeWork}})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -311,7 +310,7 @@ func TestToolNamesTextSeparatesToolsAndSkills(t *testing.T) {
 
 func TestPromptBuilderUsesAssistantRawTextFromMetadata(t *testing.T) {
 	builder := newTestPromptBuilder("SOUL")
-	messages, err := builder.Build(context.Background(), chatroute.PromptBuildRequest{
+	messages, err := builder.Build(context.Background(), dialogue.PromptBuildRequest{
 		Session: &storage.Session{Mode: storage.SessionModeWork},
 		Messages: []storage.Message{
 			{Role: llm.RoleAssistant, Content: "visible text", SourceContent: "raw [[smile]] text"},
@@ -335,7 +334,7 @@ func TestPromptBuilderRestoresAssistantRawTextAndToolCalls(t *testing.T) {
 	if stored.SourceContent != "raw [[smile]]" || stored.ReasoningContent != "inspect before calling" || len(stored.ToolCalls) != 1 || stored.ToolCalls[0].ID != "call-1" {
 		t.Fatalf("stored transcript = %+v", stored)
 	}
-	messages, err := builder.Build(context.Background(), chatroute.PromptBuildRequest{
+	messages, err := builder.Build(context.Background(), dialogue.PromptBuildRequest{
 		Session:  &storage.Session{Mode: storage.SessionModeWork},
 		Messages: []storage.Message{stored},
 	})
@@ -389,7 +388,7 @@ func TestPromptBuilderRestoresUserSegmentsFromStorage(t *testing.T) {
 		{Type: llm.SegmentText, Text: "看图"},
 		{Type: llm.SegmentImage, URL: "https://example.com/a.png", MIMEType: "image/png"},
 	}
-	messages, err := builder.Build(context.Background(), chatroute.PromptBuildRequest{
+	messages, err := builder.Build(context.Background(), dialogue.PromptBuildRequest{
 		Session: &storage.Session{Mode: storage.SessionModeWork},
 		Messages: []storage.Message{
 			{Role: llm.RoleUser, Content: "看图 [图片: https://example.com/a.png]", Segments: agentshare.StoredMessageSegments(segments)},
@@ -416,7 +415,7 @@ func TestPromptBuilderRestoresToolSegmentsAndFallsBackToContent(t *testing.T) {
 		{Type: llm.SegmentText, Text: "截图完成"},
 		{Type: llm.SegmentImage, URL: "https://example.com/tool.png", MIMEType: "image/png"},
 	}
-	messages, err := builder.Build(context.Background(), chatroute.PromptBuildRequest{
+	messages, err := builder.Build(context.Background(), dialogue.PromptBuildRequest{
 		Session: &storage.Session{Mode: storage.SessionModeWork},
 		Messages: []storage.Message{
 			{Role: llm.RoleUser, Content: "纯文本快速路径"},
@@ -447,7 +446,7 @@ func TestPromptBuilderRestoresToolSegmentsAndFallsBackToContent(t *testing.T) {
 func TestPromptBuilderSummaryPreservesUserImageSegment(t *testing.T) {
 	builder := newTestPromptBuilder("SOUL")
 	segments := []llm.MessageSegment{{Type: llm.SegmentImage, URL: "https://example.com/a.png"}}
-	messages, err := builder.Build(context.Background(), chatroute.PromptBuildRequest{
+	messages, err := builder.Build(context.Background(), dialogue.PromptBuildRequest{
 		Session: &storage.Session{Mode: storage.SessionModeWork},
 		Messages: []storage.Message{
 			{Role: llm.RoleUser, Content: llm.SegmentsContentText(segments), Segments: agentshare.StoredMessageSegments(segments)},
@@ -484,12 +483,12 @@ type staticToolNames struct {
 	names []string
 }
 
-func newTestPromptBuilder(soul string, names ...string) chatroute.PromptBuilder {
+func newTestPromptBuilder(soul string, names ...string) dialogue.PromptBuilder {
 	manager := dialogue.NewSystemPromptManager(dialogue.SoulSystemPromptSource{Soul: dialogue.StaticSoulProvider{Prompt: soul}})
 	if len(names) > 0 {
 		manager.AddSource(dialogue.ToolNamesSystemPromptSource{Tools: staticToolNames{names: names}})
 	}
-	return chatroute.PromptBuilder{System: manager}
+	return dialogue.PromptBuilder{System: manager}
 }
 
 func (p staticToolNames) ToolNames(context.Context, string, *storage.Session, session.Scope) (agentshare.PromptToolNames, error) {
@@ -498,7 +497,7 @@ func (p staticToolNames) ToolNames(context.Context, string, *storage.Session, se
 
 func TestPromptBuilderInjectsSummaryIntoCurrentUserMessage(t *testing.T) {
 	builder := newTestPromptBuilder("SOUL")
-	messages, err := builder.Build(context.Background(), chatroute.PromptBuildRequest{
+	messages, err := builder.Build(context.Background(), dialogue.PromptBuildRequest{
 		Session: &storage.Session{Mode: storage.SessionModeWork},
 		Messages: []storage.Message{
 			{Role: llm.RoleAssistant, Content: "after summary"},
@@ -527,7 +526,7 @@ func TestPromptBuilderInjectsSummaryIntoCurrentUserMessage(t *testing.T) {
 
 func TestPromptBuilderKeepsSummaryOnFirstUserAfterCheckpoint(t *testing.T) {
 	builder := newTestPromptBuilder("SOUL")
-	messages, err := builder.Build(context.Background(), chatroute.PromptBuildRequest{
+	messages, err := builder.Build(context.Background(), dialogue.PromptBuildRequest{
 		Session: &storage.Session{Mode: storage.SessionModeWork},
 		Messages: []storage.Message{
 			{Role: llm.RoleUser, Content: "first question"},

@@ -97,7 +97,7 @@ func TestSupervisorNativeResponseToolTurn(t *testing.T) {
 		toolRounds     int
 		invalidSummary bool
 	}{
-		{"normal", 1, false}, {"summary", 3, false}, {"summary rejects tool", 3, true},
+		{"normal", 1, false}, {"summary", 3, false}, {"summary ignores tool and can replay", 3, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			deps := isolatedModuleDeps(t)
@@ -105,16 +105,31 @@ func TestSupervisorNativeResponseToolTurn(t *testing.T) {
 			var requests []json.RawMessage
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var req struct {
-					ToolChoice json.RawMessage `json:"tool_choice"`
+					ToolChoice   json.RawMessage `json:"tool_choice"`
+					Instructions string          `json:"instructions"`
+					Input        []struct {
+						Type   string
+						CallID string `json:"call_id"`
+					}
 				}
 				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 					t.Error(err)
 					http.Error(w, "bad request", 400)
 					return
 				}
+				if wantSummary := tc.toolRounds == 3 && len(requests) == 3; strings.Contains(req.Instructions, "请根据已有结果总结当前进度") != wantSummary {
+					t.Errorf("request %d: unexpected summary instructions", len(requests)+1)
+				}
 				requests = append(requests, req.ToolChoice)
 				raw := fmt.Sprintf(`{"id":"response-1","status":"completed","output":[{"type":"function_call","id":"item-1","call_id":"contract-call-%d","name":"read_file","arguments":%q,"status":"completed"}]}`, len(requests), args)
-				if len(requests) > tc.toolRounds && !tc.invalidSummary {
+				if len(requests) > tc.toolRounds && !tc.invalidSummary || len(requests) > tc.toolRounds+1 {
+					if tc.invalidSummary {
+						for _, item := range req.Input {
+							if item.CallID == "contract-call-4" {
+								t.Errorf("unsolicited summary call leaked into replay: %+v", item)
+							}
+						}
+					}
 					raw = `{"id":"response-2","status":"completed","output":[{"type":"message","id":"item-2","role":"assistant","status":"completed","content":[{"type":"output_text","text":"native answer"}]}]}`
 				}
 				w.Header().Set("Content-Type", "text/event-stream")
@@ -132,11 +147,7 @@ func TestSupervisorNativeResponseToolTurn(t *testing.T) {
 			info, _ := contextinfo.ConversationFromContext(ctx)
 			info.InputID = "echo-1"
 			err = m.HandleMessage(contextinfo.WithConversation(ctx, info), MessageRequest{Text: "@tool:read_file hello"})
-			if tc.invalidSummary {
-				if err == nil || !strings.Contains(err.Error(), "function") {
-					t.Fatalf("expected tool rejection, got %v", err)
-				}
-			} else if err != nil {
+			if err != nil {
 				t.Fatal(err)
 			}
 			if len(requests) != tc.toolRounds+1 {
@@ -152,9 +163,6 @@ func TestSupervisorNativeResponseToolTurn(t *testing.T) {
 			if tc.toolRounds == 3 && string(requests[3]) != `"none"` {
 				t.Fatal("summary enabled tools")
 			}
-			if tc.invalidSummary {
-				return
-			}
 			rows, err := deps.Store.ListSessions(t.Context(), storage.ListSessionsRequest{IncludeAllPlatforms: true, Limit: 10})
 			if err != nil || len(rows) != 1 {
 				t.Fatal(rows, err)
@@ -166,6 +174,23 @@ func TestSupervisorNativeResponseToolTurn(t *testing.T) {
 			var meta storage.UserInputMetadata
 			if err := json.Unmarshal([]byte(messages[0].Metadata), &meta); err != nil || !slices.Equal(meta.InputIDs, []string{"echo-1"}) {
 				t.Fatalf("lost input ID: %s (%v)", messages[0].Metadata, err)
+			}
+			checkpoint, err := deps.Store.CurrentCheckpoint(t.Context(), rows[0].ID)
+			if err != nil || checkpoint == nil || (checkpoint.MessageID == messages[len(messages)-1].ID) == tc.invalidSummary {
+				t.Fatalf("unexpected summary checkpoint: %+v / %v", checkpoint, err)
+			}
+			if tc.invalidSummary {
+				if messages[len(messages)-1].Content != "工具调用轮次已达到上限，当前流程已停止。" || slices.ContainsFunc(messages, func(v storage.Message) bool { return v.ToolCallID == "contract-call-4" }) {
+					t.Fatalf("unexpected summary transcript: %#v", messages)
+				}
+				info.InputID = "echo-2"
+				if err := m.HandleMessage(contextinfo.WithConversation(ctx, info), MessageRequest{Text: "continue"}); err != nil {
+					t.Fatal(err)
+				}
+				if len(requests) != tc.toolRounds+2 {
+					t.Fatalf("requests after replay=%d", len(requests))
+				}
+				return
 			}
 			if messages[len(messages)-1].Content != "native answer" || !slices.ContainsFunc(messages, func(v storage.Message) bool {
 				return v.ToolCallID == "contract-call-1" && strings.Contains(v.Content, "contract result")

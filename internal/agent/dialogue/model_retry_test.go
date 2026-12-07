@@ -65,13 +65,13 @@ func TestCallRetryStreamBoundary(t *testing.T) {
 		wantSteps  []string
 		wantErr    error
 	}{
-		{"success", 2, []string{"prepare", "attempt"}, nil},
-		{"retry", 2, []string{"prepare", "attempt", "reset", "attempt"}, nil},
-		{"terminal", 2, []string{"prepare", "attempt"}, terminal},
-		{"exhausted", 1, []string{"prepare", "attempt", "reset", "attempt"}, io.ErrUnexpectedEOF},
-		{"cancel", 2, []string{"prepare", "attempt"}, context.Canceled},
-		{"cancel waiting", 2, []string{"prepare", "attempt"}, context.Canceled},
-		{"reset fails", 2, []string{"prepare", "attempt", "reset"}, resetFailure},
+		{"success", 2, []string{"prepare", "attempt", "finish", "release"}, nil},
+		{"retry", 2, []string{"prepare", "attempt", "reset", "attempt", "finish", "release"}, nil},
+		{"terminal", 2, []string{"prepare", "attempt", "release"}, terminal},
+		{"exhausted", 1, []string{"prepare", "attempt", "reset", "attempt", "release"}, io.ErrUnexpectedEOF},
+		{"cancel", 2, []string{"prepare", "attempt", "release"}, context.Canceled},
+		{"cancel waiting", 2, []string{"prepare", "attempt", "release"}, context.Canceled},
+		{"reset fails", 2, []string{"prepare", "attempt", "reset", "release"}, resetFailure},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
@@ -87,6 +87,10 @@ func TestCallRetryStreamBoundary(t *testing.T) {
 				}
 			}
 			stream := delivery.StreamFunc(func(_ context.Context, e delivery.StreamEvent) (delivery.Receipt, error) {
+				if e.Type == delivery.StreamFinish {
+					steps = append(steps, "finish")
+					return delivery.Receipt{}, nil
+				}
 				if e.Type != delivery.StreamReset {
 					t.Fatalf("unexpected event=%s", e.Type)
 				}
@@ -100,28 +104,30 @@ func TestCallRetryStreamBoundary(t *testing.T) {
 			calls := 0
 			result, err := processor.Call(ctx, &storage.Session{ID: "s"}, modelmgr.Selection{Client: client},
 				nil, nil, nil, nil, stream, false,
-				func(context.Context, agentshare.CallInput) (operationresult.Result[struct{}], error) {
+				func(context.Context, agentshare.CallInput) (operationresult.Result[agentshare.PreparedCall], error) {
 					steps = append(steps, "prepare")
-					return operationresult.Result[struct{}]{Status: operationresult.Success}, nil
-				},
-				func(context.Context, agentshare.CallObservation) (operationresult.Result[agentshare.CallOutput], error) {
-					calls++
-					steps = append(steps, "attempt")
-					out := operationresult.Result[agentshare.CallOutput]{Status: operationresult.Success, Data: agentshare.CallOutput{SourceText: "text"}}
-					switch tc.name {
-					case "success":
-						return out, nil
-					case "terminal":
-						return out, terminal
-					case "cancel":
-						cancel()
-						return out, context.Canceled
-					case "retry":
-						if calls == 2 {
-							return out, nil
-						}
-					}
-					return out, llm.MapStreamError(io.ErrUnexpectedEOF)
+					return operationresult.Result[agentshare.PreparedCall]{Status: operationresult.Success, Data: agentshare.PreparedCall{
+						Release: func(context.Context) { steps = append(steps, "release") },
+						Attempt: func(context.Context, func(delivery.StreamEvent) error, agentshare.CallObservation) (operationresult.Result[agentshare.CallOutput], error) {
+							calls++
+							steps = append(steps, "attempt")
+							out := operationresult.Result[agentshare.CallOutput]{Status: operationresult.Success, Data: agentshare.CallOutput{SourceText: "text"}}
+							switch tc.name {
+							case "success":
+								return out, nil
+							case "terminal":
+								return out, terminal
+							case "cancel":
+								cancel()
+								return out, context.Canceled
+							case "retry":
+								if calls == 2 {
+									return out, nil
+								}
+							}
+							return out, llm.MapStreamError(io.ErrUnexpectedEOF)
+						},
+					}}, nil
 				})
 			if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(steps, tc.wantSteps) {
 				t.Fatalf("steps=%v error=%v", steps, err)

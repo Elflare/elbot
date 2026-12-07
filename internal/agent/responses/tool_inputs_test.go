@@ -66,7 +66,7 @@ func TestQueueToolDefinitionsAddsNewNamesOnce(t *testing.T) {
 	committer := &toolInputCommitter{}
 	s := &turnState{
 		route:     &Loop{LoopDeps: LoopDeps{Messages: committer}},
-		LoopState: agentshare.LoopState{LoopInput: agentshare.LoopInput{Session: &storage.Session{ID: "session"}}},
+		LoopInput: agentshare.LoopInput{Session: &storage.Session{ID: "session"}},
 		tools:     []llm.ToolSchema{{Name: "first"}, {Name: "first", Description: "duplicate"}, {Name: "second"}},
 	}
 	inputs, err := s.queueToolDefinitions(t.Context(), nil)

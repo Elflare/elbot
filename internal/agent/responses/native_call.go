@@ -170,7 +170,7 @@ func (m *streamItem) item() (api.Item, error) {
 
 // Each actual HTTP attempt gets its own immutable request and terminal facts.
 // Local hooks/inputs are prepared by the caller once, outside recovery retries.
-func (s *turnState) nativeCall(ctx context.Context, client api.Streamer, request api.Request, consumed []string, stream delivery.MessageStream, observation agentshare.CallObservation) (result nativeCallResult, err error) {
+func (s *turnState) nativeCall(ctx context.Context, client api.Streamer, request api.Request, consumed []string, emit func(delivery.StreamEvent) error, observation agentshare.CallObservation) (result nativeCallResult, err error) {
 	prepared, err := client.PrepareRequest(request)
 	if err != nil {
 		return result, err
@@ -282,28 +282,21 @@ func (s *turnState) nativeCall(ctx context.Context, client api.Streamer, request
 			switch event.Type {
 			case "response.output_text.delta", "response.refusal.delta":
 				if event.Delta != "" {
-					if _, err := stream.Send(ctx, delivery.StreamEvent{Type: delivery.StreamTextDelta, Text: event.Delta}); err != nil {
-						observation.Event().Err = err
-						observation.LogRecord().ResultStatus = globalevents.LogStatus(err)
+					if err := emit(delivery.StreamEvent{Type: delivery.StreamTextDelta, Text: event.Delta}); err != nil {
 						return result, err
 					}
 				}
 			case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
 				if event.Delta != "" {
 					result.ReasoningContent += event.Delta
-					_, _ = stream.Send(ctx, delivery.StreamEvent{Type: delivery.StreamReasoningDelta, Text: event.Delta})
+					_ = emit(delivery.StreamEvent{Type: delivery.StreamReasoningDelta, Text: event.Delta})
 				}
 			case "response.reasoning_summary_text.done", "response.reasoning_text.done":
-				_, _ = stream.Send(ctx, delivery.StreamEvent{Type: delivery.StreamReasoningDone})
+				_ = emit(delivery.StreamEvent{Type: delivery.StreamReasoningDone})
 			case "response.completed":
 				status = "completed"
-				_, err = stream.Send(ctx, delivery.StreamEvent{Type: delivery.StreamFinish})
 				observation.LogRecord().ResultStatus = globalevents.ResultSucceeded
-				if err != nil {
-					observation.Event().Err = err
-					observation.LogRecord().ResultStatus = globalevents.LogStatus(err)
-				}
-				return result, err
+				return result, nil
 			}
 		}
 		if err := ctx.Err(); err != nil {
@@ -358,7 +351,7 @@ func (s *turnState) nativeCall(ctx context.Context, client api.Streamer, request
 		if err != nil {
 			failure = err.Error()
 		}
-		saveErr := s.route.Repository.FinishExchange(context.WithoutCancel(s.Ctx), exchange.ID, status, raw, string(encoded), failure)
+		saveErr := s.route.Repository.FinishExchange(context.WithoutCancel(ctx), exchange.ID, status, raw, string(encoded), failure)
 		if saveErr != nil {
 			return fmt.Errorf("save native response: %w", saveErr)
 		} else {

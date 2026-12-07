@@ -21,19 +21,17 @@ import (
 	"strings"
 )
 
-func (s *turnState) call(pending *agentshare.PendingInput, stream delivery.MessageStream, summarizing bool) (final operationresult.Result[agentshare.CallOutput], err error) {
+func (s *turnState) prepareCall(ctx context.Context, in agentshare.LoopInput, projection agentshare.CallInput) (operationresult.Result[agentshare.PreparedCall], error) {
+	s.LoopInput = in
 	client := s.Selection.Client.(api.Streamer)
-	ctx := s.RequestCtx
 	var request api.Request
 	var inputs []storage.NativeInput
 	var consumed []string
 	var usageID media.UsageID
-	var result nativeCallResult
-	var calls []llm.ToolCallRequest
 	origin := s.Selection.Origin
-	defer func() { s.route.Preparer.FinishMaterials(ctx, usageID) }()
-	prepare := func(ctx context.Context, projection agentshare.CallInput) (operationresult.Result[struct{}], error) {
-		s.projection, s.tools = projection.Messages, projection.Tools
+	prepared := agentshare.PreparedCall{Release: func(ctx context.Context) { s.route.Preparer.FinishMaterials(ctx, usageID) }}
+	prepare := func() (operationresult.Result[struct{}], error) {
+		s.tools = projection.Tools
 		var err error
 		inputs, err = s.route.Repository.PendingInputs(ctx, s.Session.ID)
 		if err != nil {
@@ -54,14 +52,10 @@ func (s *turnState) call(pending *agentshare.PendingInput, stream delivery.Messa
 			consumed = append(consumed, input.ID)
 			s.requestReferences = append(s.requestReferences, inputReference{Kind: "input", ID: input.ID})
 		}
-		instructions, err := s.instructions(ctx)
-		if err != nil {
-			return operationresult.Result[struct{}]{}, err
-		}
 		store := client.StoreForModel(s.Selection.Model)
 		request = api.Request{
 			Model:        s.Selection.Model,
-			Instructions: instructions,
+			Instructions: llm.SegmentsContentText(projection.RequestMessages[0].Segments),
 			AllowedTools: s.allowedToolNames(),
 			ToolChoice:   projection.ToolChoice,
 			Store:        &store,
@@ -113,7 +107,7 @@ func (s *turnState) call(pending *agentshare.PendingInput, stream delivery.Messa
 		replay := !store && (s.checkpoint != nil || s.seed != nil) || request.PreviousResponseID == "" && s.seed != nil || request.PreviousResponseID != "" && baseURL != origin.BaseURL
 		if replay {
 			var replayed operationresult.Result[api.Request]
-			replayed, usageID, err = s.replayRequest(ctx, request, inputs, consumed, origin)
+			replayed, usageID, err = s.replayRequest(ctx, request, inputs, origin)
 			if err != nil {
 				return operationresult.Result[struct{}]{}, err
 			}
@@ -134,18 +128,11 @@ func (s *turnState) call(pending *agentshare.PendingInput, stream delivery.Messa
 		}
 		return operationresult.Result[struct{}]{Status: operationresult.Success}, nil
 	}
-	attempt := func(ctx context.Context, observation agentshare.CallObservation) (operationresult.Result[agentshare.CallOutput], error) {
-		compatible, err := s.route.Shared.View.CheckSelection(s.Session, s.Selection)
-		if err != nil {
-			return operationresult.Result[agentshare.CallOutput]{}, err
-		}
-		if compatible.Status != operationresult.Success {
-			return operationresult.Result[agentshare.CallOutput]{Status: compatible.Status, Message: compatible.Message}, nil
-		}
-		calls = nil
-		var callErr error
-		result, callErr = s.nativeCall(ctx, client, request, consumed, stream, observation)
-		final := agentshare.CallOutput{Text: outputText(result.Items), SourceText: outputText(result.Items), ReasoningContent: result.ReasoningContent}
+	prepared.Attempt = func(ctx context.Context, emit func(delivery.StreamEvent) error, observation agentshare.CallObservation) (operationresult.Result[agentshare.CallOutput], error) {
+		var calls []llm.ToolCallRequest
+		result, callErr := s.nativeCall(ctx, client, request, consumed, emit, observation)
+		text := outputText(result.Items)
+		final := agentshare.CallOutput{Text: text, SourceText: text, ReasoningContent: result.ReasoningContent}
 		if result.Response != nil {
 			final.Usage = result.Response.TokenUsage()
 		}
@@ -158,7 +145,7 @@ func (s *turnState) call(pending *agentshare.PendingInput, stream delivery.Messa
 			s.route.Preparer.FinishMaterials(ctx, usageID)
 			var err error
 			var replayed operationresult.Result[api.Request]
-			replayed, usageID, err = s.replayRequest(ctx, request, inputs, consumed, origin)
+			replayed, usageID, err = s.replayRequest(ctx, request, inputs, origin)
 			if err == nil && replayed.Status != operationresult.Success {
 				return operationresult.Result[agentshare.CallOutput]{Status: replayed.Status, Message: replayed.Message}, nil
 			}
@@ -171,10 +158,15 @@ func (s *turnState) call(pending *agentshare.PendingInput, stream delivery.Messa
 			// replayRequest clears PreviousResponseID; recovery can happen only once.
 			return operationresult.Result[agentshare.CallOutput]{}, &llm.CallError{Kind: failure.Kind, Retryable: true, Cause: failure.Cause}
 		}
+		s.skipCheckpoint = false
 		seen := map[string]bool{}
 		for _, item := range result.Items {
 			if item.Type != "function_call" {
 				continue
+			}
+			if projection.ToolChoice == "none" {
+				s.skipCheckpoint = true
+				break
 			}
 			if item.CallID == "" || item.Name == "" || seen[item.CallID] {
 				return operationresult.Result[agentshare.CallOutput]{}, fmt.Errorf("invalid or duplicate Responses function call")
@@ -188,22 +180,15 @@ func (s *turnState) call(pending *agentshare.PendingInput, stream delivery.Messa
 		if s.Session.Mode == storage.SessionModeChat && len(calls) > 0 {
 			return operationresult.Result[agentshare.CallOutput]{}, fmt.Errorf("unexpected function call with tools disabled")
 		}
+		s.exchange, s.response, s.consumed, s.calls = result.Exchange, result.Response, consumed, calls
 		final.ToolCalls = calls
 		return operationresult.Result[agentshare.CallOutput]{Status: operationresult.Success, Data: final}, nil
 	}
-	final, err = s.route.Calls.Call(ctx, s.Session, s.Selection, s.projection, s.tools, pending, inputCommitter{state: s}, stream, summarizing, prepare, attempt)
-	s.sourceText = outputText(result.Items)
-	if err != nil {
-		return operationresult.Result[agentshare.CallOutput]{}, err
-	}
-	if final.Status != operationresult.Success {
-		return final, nil
-	}
-	s.exchange, s.response, s.consumed, s.calls = result.Exchange, result.Response, consumed, calls
-	return final, nil
+	status, err := prepare()
+	return operationresult.Result[agentshare.PreparedCall]{Status: status.Status, Message: status.Message, Data: prepared}, err
 }
 
-func (s *turnState) replayRequest(ctx context.Context, request api.Request, inputs []storage.NativeInput, consumed []string, target llm.Origin) (operationresult.Result[api.Request], media.UsageID, error) {
+func (s *turnState) replayRequest(ctx context.Context, request api.Request, inputs []storage.NativeInput, target llm.Origin) (operationresult.Result[api.Request], media.UsageID, error) {
 	if s.window == nil {
 		records, err := s.route.Repository.LoadNativeWindow(ctx, s.Session, s.checkpoint)
 		if err != nil {
@@ -233,8 +218,8 @@ func (s *turnState) replayRequest(ctx context.Context, request api.Request, inpu
 	// A retry replaces the actual-input manifest while the consumed-input list
 	// remains the same. Replayed prefixes never become newly consumed inputs.
 	refs := append([]inputReference(nil), w.References...)
-	for _, id := range consumed {
-		refs = append(refs, inputReference{Kind: "input", ID: id})
+	for _, input := range inputs {
+		refs = append(refs, inputReference{Kind: "input", ID: input.ID})
 	}
 	s.requestReferences = refs
 	resolved, usageID, err := s.resolveInputs(ctx, inputs, &w)

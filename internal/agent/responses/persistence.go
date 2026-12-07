@@ -51,19 +51,24 @@ func (s *turnState) checkpointID() string {
 }
 
 func (s *turnState) commit(ctx context.Context, commit storage.DialogueCommit, operation string) error {
-	err := s.route.Messages.Commit(ctx, commit, operation)
-	if err != nil {
+	if err := s.route.Messages.Commit(ctx, commit, operation); err != nil {
 		return err
 	}
-	if commit.Native != nil && commit.Native.Checkpoint.ID != "" {
-		next := commit.Native.Checkpoint
-		s.checkpoint = &next
+	if commit.Native != nil {
+		s.committed(*commit.Native)
+	}
+	return nil
+}
+
+func (s *turnState) committed(native storage.NativeCommit) {
+	if native.Checkpoint.ID != "" {
+		s.checkpoint = &native.Checkpoint
 		s.window = nil
-		if commit.Native.ConsumeSeedID != "" && s.seed != nil {
+		s.consumed = nil
+		if native.ConsumeSeedID != "" {
 			s.seed.Consumed = true
 		}
 	}
-	return nil
 }
 
 func (s *turnState) advance(messageID string) storage.NativeCommit {
@@ -89,53 +94,38 @@ func (c replyCommitter) CommitDialogue(ctx context.Context, commit storage.Dialo
 	if len(commit.Messages) != 0 {
 		id = commit.Messages[0].ID
 	}
-	native := c.state.advance(id)
-	commit.Native = &native
+	if !c.state.skipCheckpoint {
+		native := c.state.advance(id)
+		commit.Native = &native
+	}
 	return c.state.commit(ctx, commit, "append_assistant_message")
 }
 
 type toolCommitter struct {
-	state     *turnState
-	calls     []storage.NativeCall
-	head      *storage.Message
-	results   []*storage.Message
-	inputs    []storage.NativeInput
-	remaining int
+	state  *turnState
+	calls  []storage.NativeCall
+	inputs []storage.NativeInput
 }
 
-func (c *toolCommitter) Begin(ctx context.Context, head *storage.Message) (err error) {
-
+func (c *toolCommitter) Begin(batch *storage.ToolBatch) (storage.NativeCommit, error) {
 	s := c.state
-	c.head = head
-	c.inputs = make([]storage.NativeInput, len(s.calls))
-	c.remaining = len(s.calls)
-	native := s.advance("")
-	batch, err := agentshare.NewToolBatch(ctx, s.route.Shared.NewMessageID, head)
-	if err != nil {
-		return err
-	}
-	c.results = batch.Results
+	native := s.advance(batch.Call.ID)
 	for i, call := range s.calls {
-		input, err := queuedInput(s.Session.ID, c.results[i].ID, s.exchange.ID, call.ID, llm.TextSegments(c.results[i].Content))
+		slot := batch.Results[i]
+		input, err := queuedInput(s.Session.ID, slot.ID, s.exchange.ID, call.ID, llm.TextSegments(slot.Content))
 		if err != nil {
-			return err
+			return storage.NativeCommit{}, err
 		}
-		c.inputs[i] = input
+		input.CreatedAt = batch.Call.CreatedAt
+		c.inputs = append(c.inputs, input)
 		c.calls = append(c.calls, storage.NativeCall{ExchangeID: s.exchange.ID, CallID: call.ID, Name: call.Name, Arguments: call.Arguments, Ordinal: i, Status: "pending", ResultInputID: input.ID})
 	}
-	for i := range c.inputs {
-		c.inputs[i].CreatedAt = head.CreatedAt
-	}
-	native.Inputs = c.inputs
-	native.Checkpoint.MessageID = head.ID
-	native.Calls = c.calls
-	err = s.commit(ctx, storage.DialogueCommit{SessionID: s.Session.ID, ToolBatch: batch, Native: &native}, "begin_tool_transcript")
-	if err != nil {
-		return err
-	}
-	s.consumed = nil
-	return nil
+	native.Inputs, native.Calls = c.inputs, c.calls
+	return native, nil
 }
+
+func (c *toolCommitter) Committed(native storage.NativeCommit) { c.state.committed(native) }
+
 func (c *toolCommitter) Prepared(ctx context.Context, index int, call llm.ToolCallRequest) error {
 	if index < 0 || index >= len(c.calls) || call.ID != c.calls[index].CallID || call.Name != c.calls[index].Name || call.Arguments != c.calls[index].Arguments {
 		err := fmt.Errorf("native tool calls are read-only")
@@ -143,53 +133,32 @@ func (c *toolCommitter) Prepared(ctx context.Context, index int, call llm.ToolCa
 	}
 	return nil
 }
-func (c *toolCommitter) Result(ctx context.Context, index int, _ llm.ToolCallRequest, message llm.LLMMessage, update *storage.ToolResultCommit) (err error) {
-
+func (c *toolCommitter) Result(index int, segments []llm.MessageSegment, update *storage.ToolResultCommit) (storage.NativeCommit, error) {
 	s := c.state
-	stored := update.Result
-	stored.ID, stored.CreatedAt = c.results[index].ID, c.results[index].CreatedAt
-	archived, err := s.route.Preparer.ArchiveMaterials(ctx, []llm.LLMMessage{message})
-	if err != nil {
-		return err
-	}
-	segments := archived[0].Segments
-	stored.Content, stored.Segments = agentshare.MessageContent(segments), agentshare.StoredMessageSegments(segments)
-	input, err := queuedInput(s.Session.ID, stored.ID, s.exchange.ID, c.calls[index].CallID, segments)
-	if err != nil {
-		return err
-	}
 	call := c.calls[index]
+	input, err := queuedInput(s.Session.ID, update.Result.ID, s.exchange.ID, call.CallID, segments)
+	if err != nil {
+		return storage.NativeCommit{}, err
+	}
 	call.Status = "completed"
 	input.ID, input.CreatedAt = c.inputs[index].ID, c.inputs[index].CreatedAt
-	c.calls[index], c.results[index], c.inputs[index] = call, stored, input
-	stored.ToolResultStatus = "completed"
 	native := storage.NativeCommit{ExpectedCheckpointID: s.checkpointID(), Inputs: []storage.NativeInput{input}, Calls: []storage.NativeCall{call}}
-	if c.remaining == 1 {
-		c.head.ToolBatchStatus = "completed"
+	if update.Call.ToolBatchStatus == "completed" {
 		snapshot := *s.checkpoint
-		snapshot.ID, snapshot.MessageID, snapshot.CreatedAt = storage.NewID(), c.head.ID, c.head.CreatedAt
+		snapshot.ID, snapshot.MessageID, snapshot.CreatedAt = storage.NewID(), update.Call.ID, update.Call.CreatedAt
 		native.Snapshot = &snapshot
 	}
-	update.Call = c.head
-	err = s.commit(context.WithoutCancel(ctx), storage.DialogueCommit{SessionID: s.Session.ID, ToolResult: update, Native: &native}, "save_tool_result")
-	if err == nil {
-		c.remaining--
-	}
-	return err
+	return native, nil
 }
 
-func (c *toolCommitter) Flush(context.Context) error {
-	return agentshare.AppendToolTranscript(&c.state.projection, c.head, c.results, c.remaining)
-}
-
-// Close interrupted local tool rounds without executing historical calls.
-func (s *turnState) closeInterruptedCalls(ctx context.Context, messages []storage.Message) error {
+// closeInterruptedCalls supplies the native part of the interrupted batch write.
+func (s *turnState) closeInterruptedCalls(ctx context.Context) (string, *storage.NativeCommit, error) {
 	if s.checkpoint == nil {
-		return nil
+		return "", nil, nil
 	}
 	calls, err := s.route.Repository.Calls(ctx, s.checkpoint.ExchangeID)
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	var pending []storage.NativeCall
 	for _, call := range calls {
@@ -199,19 +168,9 @@ func (s *turnState) closeInterruptedCalls(ctx context.Context, messages []storag
 		}
 	}
 	if len(pending) == 0 {
-		return nil
+		return "", nil, nil
 	}
-	for i := range messages {
-		head := &messages[i]
-		if head.ID != s.checkpoint.MessageID {
-			continue
-		}
-		head.ToolBatchStatus = "interrupted"
-		snapshot := *s.checkpoint
-		snapshot.ID, snapshot.CreatedAt = storage.NewID(), time.Now()
-		native := storage.NativeCommit{ExpectedCheckpointID: s.checkpointID(), Calls: pending, Snapshot: &snapshot}
-		err = s.commit(ctx, storage.DialogueCommit{SessionID: s.Session.ID, ToolResult: &storage.ToolResultCommit{Call: head}, Native: &native}, "close_interrupted_native_tool")
-		return err
-	}
-	return fmt.Errorf("interrupted tool batch header is missing")
+	snapshot := *s.checkpoint
+	snapshot.ID, snapshot.CreatedAt = storage.NewID(), time.Now()
+	return s.checkpoint.MessageID, &storage.NativeCommit{ExpectedCheckpointID: s.checkpointID(), Calls: pending, Snapshot: &snapshot}, nil
 }

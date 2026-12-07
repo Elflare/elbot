@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"elbot/internal/agent/dialogue"
 	agentshare "elbot/internal/agent/share"
 	"elbot/internal/events"
 	"elbot/internal/llm"
@@ -18,18 +19,17 @@ func TestNativeToolPreparationReturnsInternalFailure(t *testing.T) {
 		t.Run(map[bool]string{false: "allocation", true: "metadata"}[malformed], func(t *testing.T) {
 			failure := errors.New("message ID database unavailable")
 			state := &turnState{
-				route: &Loop{LoopDeps: LoopDeps{Shared: agentshare.LoopDeps{NewMessageID: func(context.Context) (string, error) {
-					if malformed {
-						return "message", nil
-					}
-					return "", failure
-				}}}},
-				LoopState: agentshare.LoopState{LoopInput: agentshare.LoopInput{Session: &storage.Session{ID: "session"}}},
+				LoopInput: agentshare.LoopInput{Session: &storage.Session{ID: "session"}},
 				exchange:  &storage.NativeExchange{ID: "exchange"},
 				response:  &api.Response{ID: "response"},
 				calls:     []llm.ToolCallRequest{{ID: "call", Name: "tool"}},
 			}
-			committer := &toolCommitter{state: state}
+			committer := &dialogue.ToolTranscriptCommitter{Messages: &dialogue.MessageStore{NewMessageID: func(context.Context) (string, error) {
+				if malformed {
+					return "message", nil
+				}
+				return "", failure
+			}}, Native: &toolCommitter{state: state}}
 			head := agentshare.ToolCallStorageMessage("session", "", "", state.calls, "")
 			if malformed {
 				head.Metadata = "{"

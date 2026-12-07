@@ -36,15 +36,11 @@ func (s *MessageStore) Commit(ctx context.Context, commit storage.DialogueCommit
 			}
 		}
 	}
-	rows := commit.MessageRows()
-	if commit.ToolResult != nil {
-		rows = append(rows, commit.ToolResult.Result)
-	}
-	for _, message := range rows {
+	for _, message := range commit.MessageRows() {
 		if message == nil {
 			continue
 		}
-		if message.Segments != "" && !(commit.ToolResult != nil && commit.Native != nil) {
+		if message.Segments != "" {
 			projected, err := agentshare.MessageFromStorage(*message)
 			if err != nil {
 				return err

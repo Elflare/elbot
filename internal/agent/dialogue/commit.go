@@ -107,6 +107,7 @@ func (c messageCommitter) CommitDialogue(ctx context.Context, commit storage.Dia
 // ToolTranscriptCommitter reserves ordered slots and commits each final result.
 type ToolTranscriptCommitter struct {
 	Messages  *MessageStore
+	Native    agentshare.ToolTranscriptCommitter // Optional protocol addition to the same persistence transaction.
 	committed []llm.LLMMessage
 	head      *storage.Message
 	results   []*storage.Message
@@ -121,13 +122,34 @@ func (c *ToolTranscriptCommitter) Begin(ctx context.Context, head *storage.Messa
 		return err
 	}
 	c.results = batch.Results
-	return c.Messages.Commit(ctx, storage.DialogueCommit{SessionID: c.head.SessionID, ToolBatch: batch}, "begin_tool_transcript")
-}
-func (c *ToolTranscriptCommitter) Prepared(context.Context, int, llm.ToolCallRequest) error {
+	commit := storage.DialogueCommit{SessionID: head.SessionID, ToolBatch: batch}
+	if c.Native != nil {
+		native, err := c.Native.Begin(batch)
+		if err != nil {
+			return err
+		}
+		commit.Native = &native
+	}
+	if err := c.Messages.Commit(ctx, commit, "begin_tool_transcript"); err != nil {
+		return err
+	}
+	if commit.Native != nil {
+		c.Native.Committed(*commit.Native)
+	}
 	return nil
 }
-func (c *ToolTranscriptCommitter) Result(ctx context.Context, index int, call llm.ToolCallRequest, _ llm.LLMMessage, update *storage.ToolResultCommit) error {
+func (c *ToolTranscriptCommitter) Prepared(ctx context.Context, index int, call llm.ToolCallRequest) error {
+	if c.Native != nil {
+		return c.Native.Prepared(ctx, index, call)
+	}
+	return nil
+}
+func (c *ToolTranscriptCommitter) Result(ctx context.Context, index int, call llm.ToolCallRequest, message llm.LLMMessage, update *storage.ToolResultCommit) error {
 	commit := storage.DialogueCommit{SessionID: c.head.SessionID, ToolResult: update}
+	if c.Native != nil {
+		// A rejected edit must not rewrite the call in either history.
+		call = c.head.ToolCalls[index]
+	}
 	if call.Arguments != c.head.ToolCalls[index].Arguments {
 		previous := media.ArgumentMediaIDs(c.head.ToolCalls[index].Arguments)
 		for _, id := range media.ArgumentMediaIDs(call.Arguments) {
@@ -145,11 +167,25 @@ func (c *ToolTranscriptCommitter) Result(ctx context.Context, index int, call ll
 		c.head.ToolBatchStatus = "completed"
 	}
 	update.Call = c.head
-	err := c.Messages.Commit(context.WithoutCancel(ctx), commit, "save_tool_result")
-	if err == nil {
-		c.remaining--
+	ctx = context.WithoutCancel(ctx)
+	archived, err := c.Messages.Preparer.ArchiveMaterials(ctx, []llm.LLMMessage{message})
+	if err != nil {
+		return err
 	}
-	return err
+	segments := archived[0].Segments
+	stored.Content, stored.Segments = agentshare.MessageContent(segments), agentshare.StoredMessageSegments(segments)
+	if c.Native != nil {
+		native, err := c.Native.Result(index, segments, update)
+		if err != nil {
+			return err
+		}
+		commit.Native = &native
+	}
+	if err := c.Messages.Commit(ctx, commit, "save_tool_result"); err != nil {
+		return err
+	}
+	c.remaining--
+	return nil
 }
 func (c *ToolTranscriptCommitter) Flush(context.Context) error {
 	return agentshare.AppendToolTranscript(&c.committed, c.head, c.results, c.remaining)

@@ -6,11 +6,10 @@ import (
 
 	agentshare "elbot/internal/agent/share"
 	"elbot/internal/contextmgr"
-	"elbot/internal/llm"
+	"elbot/internal/delivery"
 	"elbot/internal/llm/chatcompletions"
 	"elbot/internal/modelmgr"
 	"elbot/internal/operationresult"
-	runtimestatus "elbot/internal/runtime"
 	"elbot/internal/session"
 	"elbot/internal/storage"
 )
@@ -18,13 +17,6 @@ import (
 type Loop struct {
 	LoopDeps
 	compactor contextmgr.Compactor
-}
-
-type preparedLoop struct {
-	route                *Loop
-	materials            agentshare.TurnMaterials
-	state                *chatTurnState
-	summaryOnCurrentUser bool
 }
 
 // CheckSelection validates the native capability before any turn input is saved.
@@ -35,35 +27,31 @@ func (r *Loop) CheckSelection(selection modelmgr.Selection) operationresult.Resu
 	return operationresult.Result[struct{}]{Status: operationresult.Success}
 }
 
-type chatTurnState struct {
-	agentshare.LoopState
-	output   agentshare.Output
-	messages []llm.LLMMessage
-	tools    []llm.ToolSchema
-	usage    *llm.Usage
+type LoopDeps struct {
+	Caller *Caller
 }
 
-// LoopDeps contains runtime capabilities and collaborators assembled by the Agent root.
-type LoopDeps struct {
-	Shared   agentshare.LoopDeps
-	Identity interface {
-		Scope(context.Context) session.Scope
-	}
-
-	NewToolTranscriptCommitter func() agentshare.ToolTranscriptCommitter
-
-	Status interface {
-		Record(context.Context, runtimestatus.Snapshot)
-	}
-	Preparer interface {
-		PrepareInput(context.Context, agentshare.LoopInput, *storage.Message, string, []llm.MessageSegment, []llm.LLMMessage, []llm.ToolSchema, bool) ([]llm.MessageSegment, []llm.ToolSchema, bool, error)
-	}
-	Messages interface {
-		Commit(context.Context, storage.DialogueCommit, string) error
-		Committer(string) agentshare.MessageCommitter
-	}
-	Caller        *Caller
-	PromptBuilder PromptBuilder
+func (r *Loop) PrepareTurn(context.Context, agentshare.TurnMaterials) (operationresult.Result[agentshare.ProtocolTurn], error) {
+	turn := agentshare.ProtocolTurn{PrepareCall: func(ctx context.Context, in agentshare.LoopInput, input agentshare.CallInput) (operationresult.Result[agentshare.PreparedCall], error) {
+		client := in.Selection.Client.(chatcompletions.Streamer)
+		toolsEnabled := input.ToolChoice != "none" && (in.Session.Mode == storage.SessionModeWork || in.Session.Mode == storage.SessionModeBackground)
+		messages, usageID, err := r.Caller.Preparer.PrepareMaterials(ctx, input.RequestMessages)
+		prepared := operationresult.Result[agentshare.PreparedCall]{Status: messages.Status, Message: messages.Message}
+		prepared.Data.Release = func(ctx context.Context) { r.Caller.Preparer.FinishMaterials(ctx, usageID) }
+		if err != nil || messages.Status != operationresult.Success {
+			return prepared, err
+		}
+		req := chatcompletions.Request{Model: in.Selection.Model, SessionID: in.Session.ID, Messages: messages.Data, Tools: input.Tools, ToolChoice: input.ToolChoice}
+		prepared.Data.Attempt = func(ctx context.Context, emit func(delivery.StreamEvent) error, observation agentshare.CallObservation) (operationresult.Result[agentshare.CallOutput], error) {
+			output, err := r.Caller.callOnce(ctx, client, req, observation, emit, toolsEnabled)
+			if err != nil {
+				return operationresult.Result[agentshare.CallOutput]{}, err
+			}
+			return operationresult.Result[agentshare.CallOutput]{Status: operationresult.Success, Data: output}, nil
+		}
+		return prepared, nil
+	}}
+	return operationresult.Result[agentshare.ProtocolTurn]{Status: operationresult.Success, Data: turn}, nil
 }
 
 func NewLoop(deps LoopDeps, compactor contextmgr.Compactor) *Loop {

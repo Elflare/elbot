@@ -113,8 +113,8 @@ func TestArchiveFailureDoesNotReplaceRequestFailure(t *testing.T) {
 					compactor := &Compactor{Context: &Context{Repository: repo}, Gate: archiveGate{}}
 					_, err = compactor.compactOnce(ctx, row, selection, client, api.PreparedCompactRequest{}, "", "{}")
 				} else {
-					state := &turnState{LoopState: agentshare.LoopState{Ctx: ctx, LoopInput: agentshare.LoopInput{Session: row, Selection: selection}}, route: &Loop{LoopDeps: LoopDeps{Repository: repo, Gate: archiveGate{}, Shared: agentshare.LoopDeps{View: dialogue.ExecutionView{}}}}}
-					stream := delivery.StreamFunc(func(context.Context, delivery.StreamEvent) (delivery.Receipt, error) { return delivery.Receipt{}, nil })
+					state := &turnState{LoopInput: agentshare.LoopInput{Session: row, Selection: selection}, route: &Loop{LoopDeps: LoopDeps{Repository: repo, Gate: archiveGate{}}}}
+					stream := func(delivery.StreamEvent) error { return nil }
 					_, err = state.nativeCall(ctx, client, api.Request{Model: "model"}, nil, stream, new(dialogue.CallProcessor).Begin(row.ID, selection))
 				}
 				want := tc.requestErr
@@ -166,7 +166,7 @@ func streamFixture(t testing.TB, events []api.Event) (*turnState, eventClient) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &turnState{LoopState: agentshare.LoopState{Ctx: t.Context(), LoopInput: agentshare.LoopInput{Session: &storage.Session{ID: "session"}}}, route: &Loop{LoopDeps: LoopDeps{Repository: &archiveRepository{}, Gate: archiveGate{}}}}, eventClient{client, events}
+	return &turnState{LoopInput: agentshare.LoopInput{Session: &storage.Session{ID: "session"}}, route: &Loop{LoopDeps: LoopDeps{Repository: &archiveRepository{}, Gate: archiveGate{}}}}, eventClient{client, events}
 }
 
 func TestPartialStreamDeliveryAndArchive(t *testing.T) {
@@ -182,16 +182,12 @@ func TestPartialStreamDeliveryAndArchive(t *testing.T) {
 		wantEvents := []string{"text_delta:a", "text_delta:b", "text_delta:n"}
 		if success {
 			events = append(events, api.Event{Type: "response.completed", Response: &api.Response{Status: "completed"}})
-			wantEvents = append(wantEvents, "finish:")
 		} else {
 			events = append(events, api.Event{Error: failure})
 		}
 		s, c := streamFixture(t, events)
 		var got []string
-		stream := delivery.StreamFunc(func(_ context.Context, e delivery.StreamEvent) (delivery.Receipt, error) {
-			got = append(got, string(e.Type)+":"+e.Text)
-			return delivery.Receipt{}, nil
-		})
+		stream := func(e delivery.StreamEvent) error { got = append(got, string(e.Type)+":"+e.Text); return nil }
 		r, err := s.nativeCall(t.Context(), c, api.Request{Model: "model"}, nil, stream, new(dialogue.CallProcessor).Begin("session", s.Selection))
 		if (success && err != nil) || (!success && !errors.Is(err, failure)) || !reflect.DeepEqual(got, wantEvents) || len(r.Items) != 1 {
 			t.Fatalf("success=%v events=%v items=%v err=%v", success, got, r.Items, err)
@@ -226,7 +222,7 @@ func TestItemDoneReplacesBufferedDeltas(t *testing.T) {
 			events = append(events, api.Event{Error: failure})
 		}
 		s, c := streamFixture(t, events)
-		stream := delivery.StreamFunc(func(context.Context, delivery.StreamEvent) (delivery.Receipt, error) { return delivery.Receipt{}, nil })
+		stream := func(delivery.StreamEvent) error { return nil }
 		r, err := s.nativeCall(t.Context(), c, api.Request{Model: "model"}, nil, stream, new(dialogue.CallProcessor).Begin("session", s.Selection))
 		if (success && err != nil) || (!success && !errors.Is(err, failure)) || len(r.Items) != 1 || outputText(r.Items) != wantText {
 			t.Fatalf("items=%v err=%v", r.Items, err)
@@ -245,7 +241,7 @@ func BenchmarkNativeCallDeltas(b *testing.B) {
 	}
 	events[512] = api.Event{Type: "response.completed", Response: &api.Response{Status: "completed"}}
 	s, c := streamFixture(b, events)
-	stream := delivery.StreamFunc(func(context.Context, delivery.StreamEvent) (delivery.Receipt, error) { return delivery.Receipt{}, nil })
+	stream := func(delivery.StreamEvent) error { return nil }
 	b.ReportAllocs()
 	for b.Loop() {
 		_, err := s.nativeCall(b.Context(), c, api.Request{Model: "model"}, nil, stream, new(dialogue.CallProcessor).Begin("session", s.Selection))

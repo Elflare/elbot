@@ -82,17 +82,19 @@ type Runner struct {
 	}
 	Calls    *CallProcessor
 	System   SystemPromptManager
-	Routes   loopResolver
+	Routes   protocolResolver
 	Preparer *Preparer
 	Messages *MessageStore
 	Replies  *ReplyCommitter
 	Turns    interface {
 		Snapshot(string) turn.Snapshot
 	}
-	View ExecutionView
+	View     ExecutionView
+	LoopDeps LoopDeps
+	Scope    func(context.Context) session.Scope
 }
 type PreparedTurn struct {
-	route    agentshare.Loop
+	route    agentshare.Protocol
 	input    agentshare.TurnInput
 	preparer *Preparer
 }
@@ -102,7 +104,7 @@ func (r *Runner) CheckSelection(selection modelmgr.Selection) (operationresult.R
 	if selection.Client == nil {
 		return operationresult.Result[struct{}]{Status: operationresult.NotFound, Message: fmt.Sprintf("model provider %q not found", selection.Provider)}, nil
 	}
-	loop, err := r.Routes.LoopFor(selection.Origin.APIType)
+	loop, err := r.Routes.ProtocolFor(selection.Origin.APIType)
 	if err != nil {
 		return operationresult.Result[struct{}]{}, fmt.Errorf("provider %q 主对话尚未接入或接线无效：%w", selection.Provider, err)
 	}
@@ -110,7 +112,7 @@ func (r *Runner) CheckSelection(selection modelmgr.Selection) (operationresult.R
 }
 
 func (r *Runner) PrepareTurn(ctx context.Context, in agentshare.TurnInput) (agentshare.PreparedTurn, error) {
-	route, err := r.Routes.LoopFor(in.Selection.Origin.APIType)
+	route, err := r.Routes.ProtocolFor(in.Selection.Origin.APIType)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +145,7 @@ func (r *Runner) RunTurn(ctx, requestCtx context.Context, in agentshare.TurnInpu
 	ctx = r.View.WithModel(ctx, in.Selection)
 	requestCtx = r.View.WithModel(requestCtx, in.Selection)
 	loopIn := agentshare.LoopInput{Session: in.Session, Selection: in.Selection, RequestID: in.RequestID, StartedAt: result.StartedAt}
-	preparation, err := in.Prepared.PrepareTurn(requestCtx)
+	materials, preparation, err := in.Prepared.PrepareTurn(requestCtx)
 	if err != nil {
 		return requestCtx, operationresult.Result[agentshare.TurnResult]{}, err
 	}
@@ -152,21 +154,25 @@ func (r *Runner) RunTurn(ctx, requestCtx context.Context, in agentshare.TurnInpu
 		return requestCtx, operationresult.Result[agentshare.TurnResult]{Status: preparation.Status, Message: preparation.Message}, nil
 	}
 	prepared := preparation.Data
-	input, err := prepared.PrepareInput(ctx, requestCtx, loopIn, out)
+	state := NewLoopState(ctx, requestCtx, loopIn)
+	if prepared.ReadOnlyCalls {
+		state.RequestCtx = agentshare.WithReadOnlyCalls(state.RequestCtx)
+	}
+	input, messages, tools, err := r.prepareInput(&state, materials)
 	if err != nil {
 		return requestCtx, operationresult.Result[agentshare.TurnResult]{}, err
-	}
-	if input.Status != operationresult.Success {
-		result.Outcome = agentshare.Failed
-		return requestCtx, operationresult.Result[agentshare.TurnResult]{Status: input.Status, Message: input.Message}, nil
 	}
 	if err := requestCtx.Err(); err != nil {
 		return requestCtx, operationresult.Result[agentshare.TurnResult]{}, err
 	}
-	if err := commitInput(requestCtx, in.Session, input.Data, prepared.InputCommitter()); err != nil {
+	persistence := prepared.InputCommitter
+	if persistence == nil {
+		persistence = r.Messages.Committer("append_turn_input")
+	}
+	if err := commitInput(requestCtx, in.Session, input, persistence); err != nil {
 		return requestCtx, operationresult.Result[agentshare.TurnResult]{}, err
 	}
-	executed, err := prepared.RunLoop(out)
+	executed, err := r.RunLoop(&state, in.Prepared, prepared, materials.Loaded.Messages, persistence, messages, tools, out)
 	if err != nil {
 		return requestCtx, operationresult.Result[agentshare.TurnResult]{}, err
 	}
@@ -198,8 +204,8 @@ func (r *Runner) RunTurn(ctx, requestCtx context.Context, in agentshare.TurnInpu
 }
 
 // RunnerDeps contains external capabilities needed to build the common single-turn collaborators.
-type loopResolver interface {
-	LoopFor(llm.APIType) (agentshare.Loop, error)
+type protocolResolver interface {
+	ProtocolFor(llm.APIType) (agentshare.Protocol, error)
 }
 type RunnerDeps struct {
 	NewMessageID func(context.Context) (string, error) // 根部注入，供消息创建与提交共用。
@@ -207,7 +213,7 @@ type RunnerDeps struct {
 		Record(context.Context, runtimestatus.Snapshot)
 		RecordUsage(context.Context, string, *llm.Usage)
 	}
-	Routes    loopResolver
+	Routes    protocolResolver
 	Dialogues interface {
 		CommitDialogue(context.Context, storage.DialogueCommit) error
 	}
@@ -217,6 +223,8 @@ type RunnerDeps struct {
 	}
 	Turns interface {
 		Snapshot(string) turn.Snapshot
+		StartToolPhase(string, string) bool
+		DrainMergedInput(string, string) turn.Input
 	}
 	Contexts interface {
 		Load(context.Context, string) (*contextmgr.LoadedContext, error)
@@ -256,7 +264,9 @@ type RunnerDeps struct {
 		TagPrompts(context.Context, []string) ([]tool.TagPrompt, error)
 		DecodeState(string) (tool.State, error)
 	}
-	View ExecutionView
+	View             ExecutionView
+	SelectionForTurn func(context.Context, *storage.Session) modelmgr.Selection
+	Scope            func(context.Context) session.Scope
 }
 
 func NewRunner(deps RunnerDeps) *Runner {
@@ -278,14 +288,20 @@ func NewRunner(deps RunnerDeps) *Runner {
 		ResidentMemorySystemPromptSource{Store: deps.Memory},
 		ConversationMetaSystemPromptSource{},
 	)
-	return &Runner{Status: deps.Status, Routes: deps.Routes, Preparer: preparer, Messages: messages, Replies: replies, Turns: deps.Turns, View: deps.View, Calls: calls, System: system}
+	return &Runner{Status: deps.Status, Routes: deps.Routes, Preparer: preparer, Messages: messages, Replies: replies, Turns: deps.Turns, View: deps.View, Calls: calls, System: system, Scope: deps.Scope,
+		LoopDeps: LoopDeps{NewMessageID: deps.NewMessageID, SelectionForTurn: deps.SelectionForTurn, View: deps.View, Turns: deps.Turns, Tools: tools}}
+}
+
+func (p *PreparedTurn) CheckSelection(selection modelmgr.Selection) operationresult.Result[struct{}] {
+	return p.route.CheckSelection(selection)
 }
 
 // PrepareTurn delays material loading until the execution attempt is admitted.
-func (p *PreparedTurn) PrepareTurn(ctx context.Context) (operationresult.Result[agentshare.PreparedLoop], error) {
+func (p *PreparedTurn) PrepareTurn(ctx context.Context) (agentshare.TurnMaterials, operationresult.Result[agentshare.ProtocolTurn], error) {
 	materials, err := p.preparer.LoadMaterials(ctx, p.input)
 	if err != nil {
-		return operationresult.Result[agentshare.PreparedLoop]{}, err
+		return agentshare.TurnMaterials{}, operationresult.Result[agentshare.ProtocolTurn]{}, err
 	}
-	return p.route.PrepareTurn(ctx, materials)
+	result, err := p.route.PrepareTurn(ctx, materials)
+	return materials, result, err
 }

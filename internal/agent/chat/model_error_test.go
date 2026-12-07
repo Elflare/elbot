@@ -27,10 +27,7 @@ func TestCallPreservesIndependentFailureDuringCancellation(t *testing.T) {
 	defer cancel()
 	failure := errors.New("original request failure")
 	observation := new(dialogue.CallProcessor).Begin("session", modelmgr.Selection{})
-	stream := delivery.StreamFunc(func(context.Context, delivery.StreamEvent) (delivery.Receipt, error) {
-		t.Fatal("failed request must not emit output")
-		return delivery.Receipt{}, nil
-	})
+	stream := func(delivery.StreamEvent) error { t.Fatal("failed request must not emit output"); return nil }
 	_, err := new(Caller).callOnce(ctx, canceledErrorClient{cancel: cancel, err: failure}, chatcompletions.Request{}, observation, stream, false)
 	if err != failure || observation.Event().Err != failure || !observation.Event().ProviderError {
 		t.Fatalf("cancellation replaced request failure: %v %+v", err, observation.Event())
