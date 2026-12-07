@@ -16,6 +16,14 @@
       "translation": "### Fixed\n\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.\n\n\n",
       "updated_at": 1796569661
     },
+    "CHANGELOG.md:section:a56b9eb0ce75e40a57f9347f41ced263d5ac24b713d3019859278539204170cb": {
+      "kind": "section",
+      "source": "### Added\n\n- 新增 `api_mode = \"gemini\"`，支持Gemini `GenerateContent` API。\n\n\n",
+      "source_file": "CHANGELOG.md",
+      "source_hash": "8ff0c79f8bfe4cb81011365827236b54f2044782e486504e6b603167bfde442c",
+      "translation": "### Added\n\n- Added `api_mode = \"gemini\"`, supporting the Gemini `GenerateContent` API.\n\n\n",
+      "updated_at": 1796614378
+    },
     "CHANGELOG.md:section:a751a3c9584adfe4402981c5d1baf64171fef04985503c641f036bfb41877b3d": {
       "kind": "section",
       "source": "## 历史 change log 看 release\n",
@@ -26,8 +34,8 @@
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "6235e3940198a6ff0d57f5d7b5010063dd844d0261d4391961a2461476d32bd8",
+  "source_hash": "d19b69ebb2411e7b88e985d10bb76498cf0ebe48cf5a5a3523d59a3da82ef772",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1796569661,
+  "updated_at": 1796614378,
   "version": 3
 }

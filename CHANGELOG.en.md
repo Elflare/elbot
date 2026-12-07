@@ -6,6 +6,8 @@
 
 ### Added
 
+- Added `api_mode = "gemini"`, supporting the Gemini `GenerateContent` API.
+
 
 ### Changed
 
