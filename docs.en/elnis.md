@@ -86,11 +86,11 @@ flowchart LR
     output --> platforms
 ```
 
-## Media Resource Boundary
+## Media Resource Boundaries
 
-Elwisp's own files are managed by external processes; The Elnis workspace stores temporary computations and general work files. Media that actually enters the LLM, persisted reports, or direct platform outputs are managed by a shared Media Center and identified using `media:<sha256>`, avoiding redundant sandbox download copies from direct platforms.
+Elwisp's own files are managed by external processes; the Elnis workspace stores temporary computations and general working files. Media that actually enters the LLM, persistent reports, or direct platform outputs are managed by a shared Media Center, identified using `media:<sha256>`, without redundantly keeping sandbox download copies from direct platforms.
 
-In Elvena v3, the image/file segment fills HTTP(S), data URIs, or full `media:<sha256>` in `url`, without adding a separate `media` field. Elwisp does not obtain media management RPCs, and external tools will not receive host-exported files. The report outbox uses stable media sources; references for retries are independent of the time-limited sent cache. See [Media Usage and Cleanup](elnis-usage.md#下载与存储) for details.
+In Elvena v3, image/file segments must choose between `url` (HTTP(S) or base64 data URI) and `media` (an existing media ID), for example `{"kind":"image","media":"media:<sha256>"}`. Elwisp does not obtain media management RPCs, and external tools will not receive host-exported files. The report outbox uses stable media sources, and references pending retry are independent of the time-limited sent cache. See [Media Usage and Cleanup](elnis-usage.md#下载与存储) for details.
 
 ## Three Roles
 
