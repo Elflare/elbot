@@ -282,12 +282,12 @@ Process Hook responses and `output.send` use the same structure:
 | --- | --- |
 | `kind` | `text`, `image`, `file`, `record`, `emoticon`, `at`, `reply`; defaults to `text`. |
 | `text` | Text, media fallback, or reply body. |
-| `url` / `path` / `base64` | `image`, `file`, and `record` must and can only choose one source. The full value of any field can be `media:<sha256>`, which is resolved by the Host at the sending boundary; otherwise, `url` accepts HTTP(S), `path` is resolved relative to the plugin directory, and `base64` is up to 10 MiB after decoding. |
-| `name` | Display name for images, files, or voice recordings; required non-empty emoticon name for `emoticon`. |
+| `media` / `url` / `path` / `base64` | For `image`, `file`, and `record`, one and only one source must be selected. `media` should be the full ID of existing media (e.g., `{"kind":"image","media":"media:<sha256>"}`), which is resolved by the Host at the sending boundary; `url` accepts HTTP(S), `path` is resolved relative to the plugin directory, and `base64` has a maximum size of 10 MiB after decoding. |
+| `name` | Display name for images, files, or voice recordings; for `emoticon`, a required non-empty emoticon name. |
 | `mime_type` | MIME type for images, files, or voice recordings. |
-| `user_id` | Non-empty platform user ID for `kind = "at"`. |
-| `message_id` | Non-empty platform message ID for `kind = "reply"`. |
-| `emoticon_id` | Non-empty platform native emoticon or sticker ID for `kind = "emoticon"`; native emoticons do not accept media sources. |
+| `user_id` | A non-empty platform user ID for `kind = "at"`. |
+| `message_id` | A non-empty platform message ID for `kind = "reply"`. |
+| `emoticon_id` | A non-empty platform native emoticon or sticker ID for `kind = "emoticon"`; native emoticons do not accept media sources. |
 
 - Native emoticons are sent using `emoticon_id`, and readable content only takes the required `name`; when displayed as plain text, they are uniformly shown as `[Emoticon: Name]`.
 - `outputs` is a group of fragments for **a single message**; sending multiple messages requires multiple `send` actions or multiple `output.send` calls.
@@ -329,7 +329,7 @@ Hook returns a successful response from stdout:
 {"type":"response","id":"host:init","ok":true,"result":{}}
 ```
 
-Subsequently, the Host sends the current event (see [Event and Template Fields](#event-与模板字段) at the end of the document for internal fields of `event`):
+Subsequently, the Host sends the current event (see [Event and Template Fields](#event-与模板字段) at the end for internal fields of `event`):
 
 ```jsonl
 {"type":"request","id":"host:event","method":"event.handle","params":{"event":{"id":"evt-123","point":"platform.message.received","platform":{...},"actor":{...},"session":{...},"message":{...}},"match":{},"runtime":{...}}}
@@ -338,18 +338,18 @@ Subsequently, the Host sends the current event (see [Event and Template Fields](
 Hook returns the processing result:
 
 ```jsonl
-{"type":"response","id":"host:event","ok":true,"result":{"status":"completed","matched":true,"result":"weather accepted","message":{"text":"Query Shanghai weather"},"outputs":[{"kind":"text","text":"Querying..."}],"target":{"platform":"qqonebot","chat_type":"group","id":"123456"},"timing":"immediate","pass_through":false}}
+{"type":"response","id":"host:event","ok":true,"result":{"status":"completed","matched":true,"result":"weather accepted","message":{"text":"Query weather in Shanghai"},"outputs":[{"kind":"text","text":"Querying..."}],"target":{"platform":"qqonebot","chat_type":"group","id":"123456"},"timing":"immediate","pass_through":false}}
 ```
 
-A tool completion Hook can directly return text and images:
+Tool completion Hooks can directly return text and images:
 
 ```jsonl
 {"type":"response","id":"host:event","ok":true,"result":{"status":"completed","message":{"segments":[{"type":"text","text":"Screenshot completed"},{"type":"image","path":"result.png","mime_type":"image/png"}]}}}
 ```
 
-- The image segment must provide exactly one of `url`, `path`, or `base64`. Any source field can be filled with a complete `media:<sha256>`, for example `{"type":"image","url":"media:<sha256>"}`; the Host will normalize it into an internal media reference and will not write the central path or presigned URL into that reference. No independent segment `media` field will be added, nor will `hook.v2` be upgraded.
-- The media ID must be a 64-bit lowercase hexadecimal SHA-256; IDs in plain text are not scanned, and mixed sources will be rejected.
-- Other sources: `url` accepts absolute HTTP(S) URLs or `data:image/...;base64,...`, and relative `path` is resolved based on the plugin directory; `path`, `base64`, and data URLs have a maximum size of 10 MiB after decoding and are materialized by the host as needed when entering the Agent canonical message.
+- Image segments must provide exactly one of `media`, `url`, `path`, or `base64`. Use `media` when reusing existing media, e.g., `{"type":"image","media":"media:<sha256>"}`; the Host will normalize this into an internal media reference and will not write the central path or presigned URL into that reference.
+- Media IDs must be 64-character lowercase hexadecimal SHA-256; IDs in plain text are not scanned, and mixed sources will be rejected.
+- Other sources: `url` accepts absolute HTTP(S) URLs or `data:image/...;base64,...`; relative `path` is resolved based on the plugin directory; `path`, `base64`, and data URLs have a maximum size of 10 MiB after decoding and are materialized by the host as needed when entering the Agent canonical message.
 - Currently, this replacement protocol supports `text` and `image` segments.
 - When processing fails, omit `result` and return `{"type":"response","id":"host:event","ok":false,"error":"error message"}`; the `id` of the response must be the same as the request.
 
@@ -408,22 +408,22 @@ The Host returns the same `id` via stdin; the specific structure of the `result`
 
 | method | Available To | `params` and `result` |
 | --- | --- | --- |
-| `shared.*` | All | Read/write global shared state, see table below. |
-| `platform.call` | One-off | params contains `platform` (optional, defaults to current platform), required `api`, and optional `params` object; result is the platform return value. |
-| `output.send` | One-off | params uses the unified output structure; result contains the number of `sent` items and `receipts`. |
-| `message.get_reply` | One-off | No parameters; result contains `message_id` and `available`. |
+| `shared.*` | All | Read/write global shared state, see the table below. |
+| `platform.call` | One-off | params: `platform` (optional, defaults to current platform), required `api`, optional `params` object; result: platform return value. |
+| `output.send` | One-off | params: uses unified output structure; result: contains `sent` count and `receipts`. |
+| `message.get_reply` | One-off | No parameters; result: contains `message_id` and `available`. |
 | `message.get` | One-off | Reserved interface; currently always returns `{"available":false}`. |
-| `hook.log` | One-off | params serves as the log content; result is `{"ok":true}`. |
+| `hook.log` | One-off | params: used as log content; result: `{"ok":true}`. |
 | `tool.call` | Worker | Calls ElBot tools in the allowlist; see "Tool Calling" for fields. |
-| `hooks.reload` | Worker | params is an empty object; reloads the current plugin, see "Plugin Self-Reload" for results. |
-| `media.import` | One-off/Worker | Choose one of `url`, `path` (relative path to plugin directory), or `base64` (not exceeding 10 MiB after decoding); optional `name` and `mime_type`; returns `media` and metadata. |
-| `media.read` | One-off/Worker | `media`; returns `base64` if ≤ 1 MiB, otherwise returns a controlled temporary `path` for larger media. |
+| `hooks.reload` | Worker | params: empty object; reloads the current plugin; see "Plugin Self-Reload" for results. |
+| `media.import` | One-off/Worker | Choose one of `url`, `path` (relative path to plugin directory), or `base64` (not exceeding 10 MiB after decoding); optional `name`, `mime_type`; returns `media` and metadata. |
+| `media.read` | One-off/Worker | `media`; returns `base64` if ≤ 1 MiB, otherwise returns a controlled temporary `path`. |
 | `media.export` | One-off/Worker | `media`; returns a controlled temporary file `path`. |
 | `media.metadata` | One-off/Worker | `media`; returns only safe metadata such as name, MIME, and size. |
 
-- Temporary media references are managed within the Hook runtime lifecycle and are released upon expiration or shutdown; `media.delete` is not provided in the first version.
+- Temporary media references are managed within the Hook runtime lifecycle and are released upon expiration or closure; `media.delete` is not provided in the first version.
 - Hooks cannot access SQLite, the media root directory, or S3 credentials.
-- The `media` parameter in `media.*` is the identifier for the media API and remains unchanged; when using the returned ID for message replacement or output, fill it into one of the existing `url`, `path`, or `base64` fields.
+- When using media IDs returned by `media.*` for message replacement or output, enter the full ID into the `media` field of the corresponding segment, and do not specify other sources simultaneously.
 
 ### Shared State
 
