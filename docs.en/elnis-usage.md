@@ -149,26 +149,27 @@ Withdraw a message via the QQ OneBot native interface `delete_msg`, where `param
 
 ## Segments (Multimodal Message Segments)
 
-`segments` is used to send images and files, while `content` is reserved as a plain text fallback. In a direct/record request, at least one of `content`, `segments`, or `calls` must be provided; LLM mode still requires `content` to be provided.
+`segments` is used to send images and files, while `content` is retained as a plain text fallback. In `direct/record` requests, at least one of `content`, `segments`, or `calls` must be provided; `llm` mode still requires `content` to be provided.
 
-Behavior remains unchanged when `segments` is empty; when not empty, it is rendered according to segments by priority, with `content` serving as additional text.
+Behavior remains unchanged when `segments` is empty; when non-empty, rendering prioritizes `segments`, with `content` serving as additional text.
 
 | Field | Type | Required | Description |
 | --- | ---: | :---: | --- |
-| `kind` | string | Yes | `text`、`image`、`file`。 |
-| `text` | string | text (Required) | Plain text content, not persisted to disk. |
-| `url` | string | image/file (Required) | `http://`, `https://`, `data:` base64 URI, or a complete `media:<64 位小写 SHA-256>` of existing media. Media content will not be returned to external Elwisp. |
-| `name` | string | No | File name, used for downloading, saving, and displaying. |
+| `kind` | string | Yes | `text`, `image`, `file`. |
+| `text` | string | Required for text | Plain text content, not persisted to disk. |
+| `url` | string | Either `url` or `media` for image/file | `http://`, `https://`, or `data:` base64 URI. |
+| `media` | string | Either `url` or `media` for image/file | Full `media:<64-bit lowercase SHA-256>` of existing media. Media content will not be returned to external Elwisp. |
+| `name` | string | No | Filename, used for downloading, saving, and display. |
 | `mime_type` | string | No | MIME type hint. |
 
 Download and Storage:
 
-- **Download on demand**: Events that are recorded, rejected, duplicated, or only queued will not download source media; references will be established for media IDs already existing in queued tasks.
-- **direct**: Import or reuse Media Center media when there is an actual delivery target, without keeping a downloaded copy in the Elnis sandbox; Similarly supports image/file output, automatically falling back to text descriptions when the platform does not support them.
-- **llm**: Input is materialized into a stable media ID during actual execution; the Session saves the ID, which is then resolved before the request is sent.
-- **workspace**: Ordinary work files continue to be managed by the sandbox; report attachments are imported into the center when persistent delivery is determined to be necessary.
-- **File name**: The original name is preserved if an extension already exists (including `.PNG`); it is only completed when no extension is present.
-- **Limit**: File size is restricted by the `[segment].max_file_bytes` of `elnis.toml` (default 100MB); `data:` URIs only support base64 encoding and are similarly restricted after decoding; Local protocols such as `file://` are prohibited.
+- **Download on demand**: `record`, rejected, duplicate, or queued-only events do not download source media; references will be established for existing media IDs in queued tasks.
+- **direct**: When there is an actual delivery target, media is imported into or reused from the Media Center, and no download copy is kept in the Elnis sandbox; image/file output is also supported, automatically falling back to text descriptions if the platform does not support them.
+- **llm**: Inputs are materialized into stable media IDs during actual execution; the Session saves the ID, which is then resolved before the request is sent.
+- **workspace**: Ordinary work files continue to be managed by the sandbox; report attachments are imported into the center once it is determined that persistent delivery is required.
+- **Filename**: The original name is preserved if an extension (including `.PNG`) already exists; it is only completed when no extension is present.
+- **Restrictions**: File size is limited by `[segment].max_file_bytes` in `elnis.toml` (default 100MB); `data:` URIs only support base64 encoding and are similarly limited after decoding; local protocols such as `file://` are prohibited.
 
 ### Example
 
@@ -179,10 +180,10 @@ Download and Storage:
   "source": "prod-server",
   "id": "cpu-chart-002",
   "mode": "direct",
-  "title": "CPU 异常",
-  "content": "CPU 飙到 90%",
+  "title": "CPU Anomaly",
+  "content": "CPU spiked to 90%",
   "segments": [
-    {"kind": "text",  "text": "服务器 CPU 飙到 90%，详见附图。"},
+    {"kind": "text",  "text": "Server CPU spiked to 90%, see attached image for details."},
     {"kind": "image", "url": "https://monitor.example.com/chart.png", "name": "cpu_chart.png"},
     {"kind": "file",  "url": "https://logs.example.com/dump.txt", "name": "cpu_dump.txt"}
   ],
@@ -190,21 +191,22 @@ Download and Storage:
 }
 ```
 
-### report_segments in LLM results
+When reusing images from the Media Center, you can use `{"kind":"image","media":"media:<sha256>"}`, replacing `<sha256>` with the hash from the actual media ID; the `url` is no longer required.
 
-After the background LLM processes the event, the `report_segments` of `JSONResult` can include images / files:
+### report_segments in LLM Results
 
-- `url` should be filled with a relative path within the current task working directory; absolute paths, `~`, `..`, or symlinks/junctions that escape the directory are not allowed. Existing HTTP(S) sources remain compatible.
-- `url` can also be filled with `media:<sha256>` to reference central resources.
-- The host imports attachments when preparing the report, and the outbox saves stable media IDs; therefore, retries are still possible after the original workspace files are deleted.
+After the background LLM processes an event, the `report_segments` of the `JSONResult` can include images / files:
+
+- Choose one of `path`, `url`, or `media`: use `path` for local attachments, providing a relative path within the current task working directory; absolute paths, `~`, `..`, or symlinks/junctions that escape the directory are not allowed. Use `url` for remote attachments, providing an absolute HTTP(S) URL. Use `media` for existing media, providing the full `media:<sha256>`.
+- The host imports attachments when preparing the report, and the outbox saves stable media IDs; therefore, retries are still possible even after the original workspace files are deleted.
 
 ```json
 {
   "completed": true,
   "need_report": true,
-  "report": "分析完成，见截图。",
+  "report": "Analysis complete, see screenshot.",
   "report_segments": [
-    {"type": "image", "url": "chart.png"}
+    {"type": "image", "path": "chart.png"}
   ]
 }
 ```
