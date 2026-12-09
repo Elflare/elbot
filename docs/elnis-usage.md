@@ -155,7 +155,8 @@ curl -sS http://127.0.0.1:32170/elvena/v3/events \
 | --- | ---: | :---: | --- |
 | `kind` | string | 是 | `text`、`image`、`file`。 |
 | `text` | string | text 必填 | 纯文本内容，不落盘。 |
-| `url` | string | image/file 必填 | `http://`、`https://`、`data:` base64 URI，或已有媒体的完整 `media:<64 位小写 SHA-256>`。不会向外部 Elwisp 返回媒体内容。 |
+| `url` | string | image/file 与 `media` 二选一 | `http://`、`https://` 或 `data:` base64 URI。 |
+| `media` | string | image/file 与 `url` 二选一 | 已有媒体的完整 `media:<64 位小写 SHA-256>`。不会向外部 Elwisp 返回媒体内容。 |
 | `name` | string | 否 | 文件名，用于下载保存和展示。 |
 | `mime_type` | string | 否 | MIME 类型提示。 |
 
@@ -188,12 +189,13 @@ curl -sS http://127.0.0.1:32170/elvena/v3/events \
 }
 ```
 
+复用 Media Center 中的图片时，可用 `{"kind":"image","media":"media:<sha256>"}`，将 `<sha256>` 替换为实际媒体 ID 中的哈希，不再传 `url`。
+
 ### LLM 结果中的 report_segments
 
 后台 LLM 处理事件后，`JSONResult` 的 `report_segments` 可附带图片 / 文件：
 
-- `url` 填当前任务工作目录内的相对路径，不能用绝对路径、`~`、`..` 或逃逸目录的 symlink/junction；已有 HTTP(S) 来源仍兼容。
-- `url` 也可填 `media:<sha256>` 引用中心资源。
+- `path`、`url`、`media` 三选一：本地附件用 `path`，填当前任务工作目录内的相对路径，不能用绝对路径、`~`、`..` 或逃逸目录的 symlink/junction；远程附件用 `url`，填绝对 HTTP(S) URL；已有媒体用 `media`，填完整的 `media:<sha256>`。
 - 宿主在准备报告时导入附件，outbox 保存稳定媒体 ID，因此原 workspace 文件删除后仍可重试。
 
 ```json
@@ -202,7 +204,7 @@ curl -sS http://127.0.0.1:32170/elvena/v3/events \
   "need_report": true,
   "report": "分析完成，见截图。",
   "report_segments": [
-    {"type": "image", "url": "chart.png"}
+    {"type": "image", "path": "chart.png"}
   ]
 }
 ```

@@ -280,7 +280,7 @@ outputs = [
 | --- | --- |
 | `kind` | `text`、`image`、`file`、`record`、`emoticon`、`at`、`reply`；默认 `text`。 |
 | `text` | 文本、媒体 fallback 或回复正文。 |
-| `url` / `path` / `base64` | `image`、`file`、`record` 必须且只能选一种来源。任一字段的完整值都可填 `media:<sha256>`，由 Host 在发送边界解析；否则 `url` 接受 HTTP(S)，`path` 相对插件目录解析，`base64` 解码后最大 10 MiB。 |
+| `media` / `url` / `path` / `base64` | `image`、`file`、`record` 必须且只能选一种来源。`media` 填已有媒体的完整 ID（例如 `{"kind":"image","media":"media:<sha256>"}`），由 Host 在发送边界解析；`url` 接受 HTTP(S)，`path` 相对插件目录解析，`base64` 解码后最大 10 MiB。 |
 | `name` | 图片、文件或语音的显示名；`emoticon` 必填的非空表情名。 |
 | `mime_type` | 图片、文件或语音的 MIME 类型。 |
 | `user_id` | `kind = "at"` 的非空平台用户 ID。 |
@@ -345,7 +345,7 @@ Hook 返回处理结果：
 {"type":"response","id":"host:event","ok":true,"result":{"status":"completed","message":{"segments":[{"type":"text","text":"截图完成"},{"type":"image","path":"result.png","mime_type":"image/png"}]}}}
 ```
 
-- 图片 segment 必须且只能提供 `url`、`path`、`base64` 之一。任一来源字段都可填完整的 `media:<sha256>`，例如 `{"type":"image","url":"media:<sha256>"}`；Host 将其规范化为内部媒体引用，不把中心路径或 presigned URL 写入该引用。不增加独立的 segment `media` 字段，也不升级 `hook.v2`。
+- 图片 segment 必须且只能提供 `media`、`url`、`path`、`base64` 之一。复用已有媒体时用 `media`，例如 `{"type":"image","media":"media:<sha256>"}`；Host 将其规范化为内部媒体引用，不把中心路径或 presigned URL 写入该引用。
 - 媒体 ID 必须是 64 位小写十六进制 SHA-256；不扫描普通文本中的 ID，混合来源会被拒绝。
 - 其他来源：`url` 接受绝对 HTTP(S) URL 或 `data:image/...;base64,...`，相对 `path` 按插件目录解析；path、base64 和 data URL 解码后最大 10 MiB，并在进入 Agent canonical message 时由宿主按需物化。
 - 目前该替换协议支持 `text` 和 `image` segment。
@@ -421,7 +421,7 @@ Host 从 stdin 返回相同 `id`；`result` 的具体结构由平台 API 决定�
 
 - 媒体临时引用在 Hook runtime 生命周期内管理，过期或关闭时释放；第一版不提供 `media.delete`。
 - Hook 不可访问 SQLite、媒体根目录或 S3 凭据。
-- `media.*` 的 `media` 是媒体 API 的标识参数，保留不变；把返回的 ID 用于消息替换或输出时，填到现有 `url`、`path` 或 `base64` 字段之一。
+- 把 `media.*` 返回的媒体 ID 用于消息替换或输出时，将完整 ID 填入相应 segment 的 `media`，不同时填写其他来源。
 
 ### 共享状态
 
