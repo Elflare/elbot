@@ -114,7 +114,7 @@ func (m *Manager) ImportReader(ctx context.Context, input io.Reader, size int64,
 	if strings.HasPrefix(detected, "image/") {
 		spec.MIMEType = detected
 	}
-	if spec.MIMEType == "" {
+	if spec.MIMEType == "" || spec.MIMEType == "application/octet-stream" {
 		spec.MIMEType = mime.TypeByExtension(filepath.Ext(spec.Name))
 	}
 	if spec.MIMEType == "" {
