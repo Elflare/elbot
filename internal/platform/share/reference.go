@@ -94,9 +94,6 @@ func FormatReferenceSegments(reply ReplyContext, body []MessageSegment, expanded
 	}
 	if len(body) > 0 {
 		header += "："
-		if SegmentsText(body) == "" {
-			header += "[媒体消息]"
-		}
 	}
 	return FinalMessageSegments(FinalMessageSegments(nil, "["+header, body), "]", nil)
 }

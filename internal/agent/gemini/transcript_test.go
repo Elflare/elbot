@@ -28,8 +28,10 @@ func TestRequestProjectsPreparedMedia(t *testing.T) {
 		t.Fatal(err)
 	}
 	contents := body["contents"].([]api.Content)
-	if !strings.Contains(string(contents[0].Parts[0]), `"inlineData":{"data":"AA==","mimeType":"image/png"}`) ||
-		!strings.Contains(string(contents[0].Parts[1]), `"fileUri":"https://media.invalid/document.pdf"`) ||
+	if !strings.Contains(string(contents[0].Parts[0]), `[图片 1；名称：tool.png`) ||
+		!strings.Contains(string(contents[0].Parts[1]), `"inlineData":{"data":"AA==","mimeType":"image/png"}`) ||
+		!strings.Contains(string(contents[0].Parts[2]), `[文件 1；引用 URL：https://media.invalid/document.pdf]`) ||
+		!strings.Contains(string(contents[0].Parts[3]), `"fileUri":"https://media.invalid/document.pdf"`) ||
 		!strings.Contains(string(contents[2].Parts[0]), `"thoughtSignature":"opaque"`) ||
 		!strings.Contains(string(contents[3].Parts[0]), `"id":"wire"`) ||
 		!strings.Contains(string(contents[3].Parts[0]), `"$ref":"1-tool.png"`) ||

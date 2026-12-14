@@ -88,28 +88,51 @@ func SegmentsRawContentText(segments []MessageSegment) string {
 	return text.String()
 }
 
+// MediaReferences 在一条消息内按媒体类型分别编号。
+type MediaReferences struct {
+	imageIndex int
+	fileIndex  int
+}
+
+// Label 生成与原生附件配对的文本标签。
+func (refs *MediaReferences) Label(segment MessageSegment) string {
+	switch segment.Type {
+	case SegmentImage:
+		refs.imageIndex++
+		return ImageReferenceText(segment, refs.imageIndex)
+	case SegmentFile:
+		refs.fileIndex++
+		return mediaReferenceText(segment, "文件", refs.fileIndex)
+	}
+	return ""
+}
+
 // ImageReferenceText returns the text label paired with one image in an LLM request.
 func ImageReferenceText(segment MessageSegment, index int) string {
+	return mediaReferenceText(segment, "图片", index)
+}
+
+func mediaReferenceText(segment MessageSegment, kind string, index int) string {
 	if strings.TrimSpace(segment.URL) == "" && segment.MediaID == "" {
 		return ""
 	}
-	parts := []string{fmt.Sprintf("图片 %d", index)}
+	parts := []string{fmt.Sprintf("%s %d", kind, index)}
 	if name := strings.TrimSpace(segment.Name); name != "" {
 		parts = append(parts, "名称："+name)
 	}
 	if segment.MediaID != "" {
 		parts = append(parts, "媒体 ID："+segment.MediaID)
-	} else if reusableURL, ok := reusableImageURL(segment.URL); ok {
+	} else if reusableURL, ok := reusableMediaURL(segment.URL); ok {
 		parts = append(parts, "引用 URL："+reusableURL)
 	} else if strings.HasPrefix(strings.ToLower(strings.TrimSpace(segment.URL)), "data:") {
-		parts = append(parts, "内嵌图片，无可复用 URL")
+		parts = append(parts, "内嵌"+kind+"，无可复用 URL")
 	} else {
 		parts = append(parts, "无可复用 URL")
 	}
 	return "[" + strings.Join(parts, "；") + "]"
 }
 
-func reusableImageURL(value string) (string, bool) {
+func reusableMediaURL(value string) (string, bool) {
 	value = strings.TrimSpace(value)
 	u, err := url.Parse(value)
 	if err != nil || u.Host == "" || (!strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https")) {

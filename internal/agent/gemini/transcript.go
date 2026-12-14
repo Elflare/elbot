@@ -79,7 +79,11 @@ func (s *transcript) request(messages []llm.LLMMessage, tools []llm.ToolSchema) 
 
 func messageParts(segments []llm.MessageSegment) []json.RawMessage {
 	var parts []json.RawMessage
+	var refs llm.MediaReferences
 	for _, segment := range segments {
+		if label := refs.Label(segment); label != "" {
+			parts = append(parts, api.TextPart(label))
+		}
 		switch segment.Type {
 		case llm.SegmentText:
 			if segment.Text != "" {
@@ -111,8 +115,12 @@ func functionResponse(message llm.LLMMessage, id string) json.RawMessage {
 	var media []json.RawMessage
 	var text []llm.MessageSegment
 	var references []map[string]string
+	var refs llm.MediaReferences
 	for i, segment := range message.Segments {
 		if segment.Type == llm.SegmentImage || segment.Type == llm.SegmentFile {
+			if label := refs.Label(segment); label != "" {
+				text = append(text, llm.MessageSegment{Type: llm.SegmentText, Text: label})
+			}
 			name := fmt.Sprintf("%d-%s", i+1, segment.Name)
 			media = append(media, mediaPart(segment, name))
 			references = append(references, map[string]string{"$ref": name})

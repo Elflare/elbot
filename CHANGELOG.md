@@ -9,6 +9,7 @@
 
 ### Changed
 
+- 更新文件引用输入
 - `/usage` 会跳过缺失或无效用量。
 - app.toml不再兼容旧elnis配置
 

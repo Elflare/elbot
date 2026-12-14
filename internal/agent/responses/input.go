@@ -17,16 +17,15 @@ import (
 
 func inputContent(segments []llm.MessageSegment) []api.InputContent {
 	var content []api.InputContent
-	imageIndex := 0
+	var refs llm.MediaReferences
 	for _, segment := range segments {
+		if label := refs.Label(segment); label != "" {
+			content = append(content, api.InputContent{Type: "input_text", Text: label})
+		}
 		switch segment.Type {
 		case llm.SegmentText:
 			content = append(content, api.InputContent{Type: "input_text", Text: segment.Text})
 		case llm.SegmentImage:
-			imageIndex++
-			if label := llm.ImageReferenceText(segment, imageIndex); label != "" {
-				content = append(content, api.InputContent{Type: "input_text", Text: label})
-			}
 			content = append(content, api.InputContent{Type: "input_image", ImageURL: segment.URL})
 		case llm.SegmentFile:
 			part := api.InputContent{Type: "input_file"}
