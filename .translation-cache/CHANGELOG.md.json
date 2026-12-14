@@ -1,13 +1,5 @@
 {
   "segments": {
-    "CHANGELOG.md:section:3d6a9d621ce95fa407bed16d10a89c71e0ac1cc16576e693a1ad232ea9681819": {
-      "kind": "section",
-      "source": "### Changed\n\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
-      "source_file": "CHANGELOG.md",
-      "source_hash": "0e8fa4cf6d0e8e89c601ef5ed9193b25a557a3c876376994ce35ffc0f0115afa",
-      "translation": "### Changed\n\n- `/usage` will skip missing or invalid usage.\n- `app.toml` is no longer compatible with old elnis configurations.\n\n",
-      "updated_at": 1796478849
-    },
     "CHANGELOG.md:section:7e30fecd7308185a371abefbffcc5e1bcc5490988571f74c0ab729e6e011766e": {
       "kind": "section",
       "source": "### Fixed\n\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n\n",
@@ -31,11 +23,19 @@
       "source_hash": "c3d40af5ddeac78f8183d18609533887d25fed99f0da73b49af7a108cc53efa6",
       "translation": "## See releases for historical change logs\n",
       "updated_at": 1794709262
+    },
+    "CHANGELOG.md:section:daa39f8e3a0971dab8342f033825f394dc54839ff739dfc8b32b5c6552067434": {
+      "kind": "section",
+      "source": "### Changed\n\n- 更新文件引用输入\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
+      "source_file": "CHANGELOG.md",
+      "source_hash": "6fc536172b5ec7b3be41719d31045d8753099c56919e64c5a3b0df90f1cb4b48",
+      "translation": "### Changed\n\n- Updated file reference input\n- `/usage` will skip missing or invalid usage.\n- `app.toml` is no longer compatible with old elnis configurations\n\n",
+      "updated_at": 1797232801
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "d19b69ebb2411e7b88e985d10bb76498cf0ebe48cf5a5a3523d59a3da82ef772",
+  "source_hash": "5292109ce7aa16a454b1ab265c8f2c889d268778779b064a983ef46336b5861a",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1796614378,
+  "updated_at": 1797232802,
   "version": 3
 }

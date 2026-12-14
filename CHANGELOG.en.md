@@ -11,8 +11,9 @@
 
 ### Changed
 
+- Updated file reference input
 - `/usage` will skip missing or invalid usage.
-- `app.toml` is no longer compatible with old elnis configurations.
+- `app.toml` is no longer compatible with old elnis configurations
 
 ### Fixed
 
