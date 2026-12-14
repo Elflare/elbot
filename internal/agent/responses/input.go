@@ -29,9 +29,10 @@ func inputContent(segments []llm.MessageSegment) []api.InputContent {
 			}
 			content = append(content, api.InputContent{Type: "input_image", ImageURL: segment.URL})
 		case llm.SegmentFile:
-			part := api.InputContent{Type: "input_file", Filename: segment.Name}
+			part := api.InputContent{Type: "input_file"}
 			if strings.HasPrefix(segment.URL, "data:") {
 				part.FileData = segment.URL
+				part.Filename = segment.Name
 				if part.Filename == "" {
 					part.Filename = "file"
 				}
