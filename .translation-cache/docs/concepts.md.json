@@ -56,14 +56,6 @@
       "translation": "## System Prompt\n\nThe system prompt is assembled in real-time into a system message for each request, with the parts arranged in the following order:\n\n1. Soul。\n2. Currently available tools and Skills.\n3. Activated Tool Tag prompts.\n4. The current user's resident memory.\n5. Meta information of the current Session.\n\nMeta information uses a single line of plain text, for example:\n\n```text\nmeta: platform=qqonebot, conversation=private, display_name=\"昵称\"(id:1001).\nmeta: platform=qqonebot, conversation=group(id:9), display_name=\"群名片\"(id:1001), session_created_at=2026-08-27T12:34:56.\n```\n\n`display_name` prioritizes the group nickname in group chats, and uses the user's nickname when no group nickname is available; Use nicknames in private chats and channels. Do not output the corresponding brackets for missing IDs; Output `display_name=\"\"(id:xxx)` when there is no display name but there is a user ID; omit the field when both are missing.\n`session_created_at` is the local time when the Session was created, precise to the second; This value remains unchanged throughout the Session lifecycle to prevent time changes from reducing the Prompt cache hit rate.\n\n",
       "updated_at": 1789560876
     },
-    "docs/concepts.md:section:548d198bd4cc7c5f8fd79938f319af75fe2752ac9a35c8294374203c4c84e641": {
-      "kind": "section",
-      "source": "## Prompt 与 Soul\n\nSoul 是 Agent 的基础 System Prompt，定义人格、行为边界和长期稳定的表达风格。\n\n实际发出的 Prompt 不只包含 Soul，还按当前会话动态组合平台信息、用户身份、记忆、工具提示、压缩摘要和会话历史。因此 Soul 只适合放稳定规则——时间、平台上下文、工具发现结果这类动态信息不应硬编码进去。\n\n带图片的消息会同时向视觉模型发送图片和紧邻图片的文本标签；标签按消息内顺序编号并含稳定媒体 ID，供媒体工具引用。会话只保存媒体引用，发送副本按配置转 base64 或临时 URL；恢复 Session 后仍用同一份原始资料。\n\n",
-      "source_file": "docs/concepts.md",
-      "source_hash": "9ff10b323b8a1ad4a56a2bf906b8756ea0243f3015504e7d4d66f791e43a5fbc",
-      "translation": "## Prompt and Soul\n\nSoul is the Agent's basic System Prompt, defining personality, behavioral boundaries, and a long-term stable expression style.\n\nThe actual Prompt sent contains not only the Soul but also dynamically combines platform information, user identity, memory, tool hints, compression summaries, and Session history based on the current Session. Therefore, Soul is only suitable for stable rules—dynamic information such as time, platform context, and tool discovery results should not be hard-coded into it.\n\nMessages containing images will send both the images and the text labels adjacent to the images to the vision model; Tags are numbered according to the order within the message and contain stable media IDs for reference by media tools. Sessions only save media references; sent copies are converted to base64 or temporary URLs according to the configuration; The same original materials are still used after restoring the Session.\n\n",
-      "updated_at": 1793353326
-    },
     "docs/concepts.md:section:5c8e5f865e18953dac074734537906c1fcc4fa8d276ca652d29288330fde4c69": {
       "kind": "section",
       "source": "## 会话草稿\n\n仅限前台session，可用 `draft` 保存笔记或脚本。草稿是普通文件，放在 sandbox 同级的 `draft/<Session ID>/`，agent可直接读写、执行。手动删除会话或会话到期被清理时，对应草稿目录一起删除。\n\n",
@@ -119,6 +111,14 @@
       "source_hash": "534dc5857971fd5a02be065ad599db6ed8375b1f8dafc3dc38974167e34d45f6",
       "translation": "## Session\n\nA Session is a persistent session unit: the context, mode, message history, and tool call records of a single continuous conversation.\n\nDifferent platforms and different scopes use their own Sessions to avoid cross-contamination of context; the CLI is a high-privilege entry point that allows cross-platform viewing and management.\n\nRules for creating, restoring, archiving, pinning, and deleting, as well as restoring a Session via quoted replies, can be found in [Command Quick Reference: Session](commands.md#session).\n\n",
       "updated_at": 1793353326
+    },
+    "docs/concepts.md:section:a6334ba855d300b429608910dc13225c273810f763b602c8347c9829e2ad49bf": {
+      "kind": "section",
+      "source": "## Prompt 与 Soul\n\nSoul 是 Agent 的基础 System Prompt，定义人格、行为边界和长期稳定的表达风格。\n\n实际发出的 Prompt 不只包含 Soul，还按当前会话动态组合平台信息、用户身份、记忆、工具提示、压缩摘要和会话历史。因此 Soul 只适合放稳定规则——时间、平台上下文、工具发现结果这类动态信息不应硬编码进去。\n\nResponses 和 Gemini 能直接看到文件。\n\n",
+      "source_file": "docs/concepts.md",
+      "source_hash": "0ca5017d2ff38949b3651fd6585194d1393813e47bb5d4af8893fc6bb6221fe4",
+      "translation": "## Prompt and Soul\n\nSoul is the Agent's foundational System Prompt, defining its personality, behavioral boundaries, and long-term stable expression style.\n\nThe actual Prompt sent consists of more than just the Soul; it dynamically combines platform information, user identity, memory, tool hints, compressed summaries, and session history based on the current Session. Therefore, Soul is only suitable for stable rules—dynamic information such as time, platform context, and tool discovery results should not be hard-coded into it.\n\nResponses and Gemini can see files directly.\n\n",
+      "updated_at": 1797232750
     },
     "docs/concepts.md:section:aca8b03e2086d273e93c40cf7c6217223b978dc69ca962fd8806dcfbe366fd6f": {
       "kind": "section",
@@ -202,8 +202,8 @@
     }
   },
   "source": "docs/concepts.md",
-  "source_hash": "7e4b76c76fcb31cd2b7dabd5d2959416972bf30d7518ab38db9c6002acf588ea",
+  "source_hash": "97c912d4ff5853098680320a97bcc1f6920bd13ab0f3cc1efe16a62639c906d7",
   "target": "docs.en/concepts.md",
-  "updated_at": 1796027366,
+  "updated_at": 1797232750,
   "version": 3
 }

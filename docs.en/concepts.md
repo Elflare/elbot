@@ -91,11 +91,11 @@ For configuration and protocol differences, see [Context and Compression](config
 
 ## Prompt and Soul
 
-Soul is the Agent's basic System Prompt, defining personality, behavioral boundaries, and a long-term stable expression style.
+Soul is the Agent's foundational System Prompt, defining its personality, behavioral boundaries, and long-term stable expression style.
 
-The actual Prompt sent contains not only the Soul but also dynamically combines platform information, user identity, memory, tool hints, compression summaries, and Session history based on the current Session. Therefore, Soul is only suitable for stable rules—dynamic information such as time, platform context, and tool discovery results should not be hard-coded into it.
+The actual Prompt sent consists of more than just the Soul; it dynamically combines platform information, user identity, memory, tool hints, compressed summaries, and session history based on the current Session. Therefore, Soul is only suitable for stable rules—dynamic information such as time, platform context, and tool discovery results should not be hard-coded into it.
 
-Messages containing images will send both the images and the text labels adjacent to the images to the vision model; Tags are numbered according to the order within the message and contain stable media IDs for reference by media tools. Sessions only save media references; sent copies are converted to base64 or temporary URLs according to the configuration; The same original materials are still used after restoring the Session.
+Responses and Gemini can see files directly.
 
 ## Memory
 
