@@ -22,7 +22,7 @@ func TestWorkspaceFilesSourceCompletesWorkspacePaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].Text != "#src/test.go" || items[0].Label != "src/test.go" {
+	if len(items) != 1 || items[0].Text != `#"src/test.go"` || items[0].Label != "src/test.go" {
 		t.Fatalf("items = %#v", items)
 	}
 }

@@ -27,7 +27,7 @@ func (s WorkspaceFilesSource) Complete(ctx context.Context, req Request) ([]Item
 	items := make([]Item, 0, len(files))
 	for _, file := range files {
 		items = append(items, Item{
-			Text:         workspace.FormatFileReference(file.Path, token.Quoted),
+			Text:         workspace.FormatFileReference(file.Path, true),
 			Label:        file.Path,
 			Description:  "当前 Agent 工作区",
 			Kind:         "workspace_file",

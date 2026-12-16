@@ -6,7 +6,6 @@
 
 - 新增 `api_mode = "gemini"`，支持Gemini `GenerateContent` API。
 
-
 ### Changed
 
 - 更新文件引用输入

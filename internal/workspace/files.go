@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -327,7 +328,7 @@ func expandFileReference(root *os.Root, path string, total *int64) (operationres
 		return operationresult.Result[string]{Status: operationresult.InvalidArguments, Message: fmt.Sprintf("workspace file reference %q is outside the workspace", path)}, nil
 	}
 	file, err := root.Open(clean)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENAMETOOLONG) {
 		return operationresult.Result[string]{Status: operationresult.NotFound, Message: err.Error()}, nil
 	}
 	if err != nil {
