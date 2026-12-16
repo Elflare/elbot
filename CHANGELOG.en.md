@@ -10,13 +10,13 @@
 
 ### Changed
 
-- Updated file reference input
+- Elnis tokens no longer have categories and now support multiple tokens.
+- Updated file reference input.
 - `/usage` will skip missing or invalid usage.
-- `app.toml` is no longer compatible with old elnis configurations
+- `app.toml` is no longer compatible with old Elnis configurations.
 
 ### Fixed
 
-- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.
-
+- Fixed the issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.
 
 ## See releases for historical change logs

@@ -1,12 +1,12 @@
 {
   "segments": {
-    "CHANGELOG.md:section:7e30fecd7308185a371abefbffcc5e1bcc5490988571f74c0ab729e6e011766e": {
+    "CHANGELOG.md:section:57f727b96d065f669d81a530328382aee9665921226d7df3e565c0204b341527": {
       "kind": "section",
-      "source": "### Fixed\n\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n\n",
+      "source": "### Fixed\n\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n",
       "source_file": "CHANGELOG.md",
-      "source_hash": "506206b9c92dac3dfb7ca7d76d4562f97f44bcc02a88936a002a0bb284b816b5",
-      "translation": "### Fixed\n\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.\n\n\n",
-      "updated_at": 1796569661
+      "source_hash": "fde94c07fb2723976c39fa7533353cb17db84b5b38e54e5863fa16d9451ffc62",
+      "translation": "### Fixed\n\n- Fixed the issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.\n\n",
+      "updated_at": 1797410192
     },
     "CHANGELOG.md:section:81a7c53c29f3e5a95480cfb50537579f1cc9388bd54d72925522d1bff5dea5e9": {
       "kind": "section",
@@ -24,18 +24,18 @@
       "translation": "## See releases for historical change logs\n",
       "updated_at": 1794709262
     },
-    "CHANGELOG.md:section:daa39f8e3a0971dab8342f033825f394dc54839ff739dfc8b32b5c6552067434": {
+    "CHANGELOG.md:section:bf7d7ddd1bc49d7cfa76b472b89c5c5f851d595c0a2ee87e05f8d72f0c4119f3": {
       "kind": "section",
-      "source": "### Changed\n\n- 更新文件引用输入\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
+      "source": "### Changed\n\n- Elnis 的 token 去掉了分类，同时支持多个了\n- 更新文件引用输入\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
       "source_file": "CHANGELOG.md",
-      "source_hash": "6fc536172b5ec7b3be41719d31045d8753099c56919e64c5a3b0df90f1cb4b48",
-      "translation": "### Changed\n\n- Updated file reference input\n- `/usage` will skip missing or invalid usage.\n- `app.toml` is no longer compatible with old elnis configurations\n\n",
-      "updated_at": 1797232801
+      "source_hash": "9faaa257b02291bdcf8b938cd5485829ddaec443f809928a69a434e7eb97dfb3",
+      "translation": "### Changed\n\n- Elnis tokens no longer have categories and now support multiple tokens.\n- Updated file reference input.\n- `/usage` will skip missing or invalid usage.\n- `app.toml` is no longer compatible with old Elnis configurations.\n\n",
+      "updated_at": 1797410184
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "975fad1e9c3ccbca14b0f9963071fe11450dc9a7eb2ef5e426ace02d83ae0694",
+  "source_hash": "fa39496cb691d10be563d36d5cdf4fd84eaf20147d11d5beeeec00e1d0fe7ed4",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1797404617,
+  "updated_at": 1797410192,
   "version": 3
 }
