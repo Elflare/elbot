@@ -35,10 +35,9 @@ type fileCandidate struct {
 }
 
 type FileReferenceToken struct {
-	Start  int
-	End    int
-	Query  string
-	Quoted bool
+	Start int
+	End   int
+	Query string
 }
 
 func SearchWorkspaceFiles(ctx context.Context, rootPath, query string) ([]WorkspaceFile, error) {
@@ -128,7 +127,7 @@ func ParseFileReferenceToken(text string, cursor int) (FileReferenceToken, bool)
 		if hasUnescapedQuote(value) {
 			continue
 		}
-		return FileReferenceToken{Start: start, End: cursor, Query: unescapeFileReference(value), Quoted: true}, true
+		return FileReferenceToken{Start: start, End: cursor, Query: unescapeFileReference(value)}, true
 	}
 	start := cursor
 	for start > 0 {
@@ -144,11 +143,8 @@ func ParseFileReferenceToken(text string, cursor int) (FileReferenceToken, bool)
 	return FileReferenceToken{Start: start, End: cursor, Query: text[start+1 : cursor]}, true
 }
 
-func FormatFileReference(path string, forceQuoted bool) string {
-	if forceQuoted || strings.IndexFunc(path, func(r rune) bool { return unicode.IsSpace(r) || r == '"' }) >= 0 {
-		return `#"` + escapeFileReference(path) + `"`
-	}
-	return "#" + path
+func FormatFileReference(path string) string {
+	return `#"` + escapeFileReference(path) + `"`
 }
 
 func escapeFileReference(path string) string {
