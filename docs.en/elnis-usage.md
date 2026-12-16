@@ -11,7 +11,7 @@ enabled = true # Elnis master switch; HTTP runtime will not start if false.
 allowed_tools = ["web_search", "web_extract"] # Default allowed ElBot internal tools preloaded by Elwisp.
 
 [http]
-addr = "127.0.0.1:32170" # Recommended to bind to local address first; use a reverse proxy or intranet forwarding when exposure is needed.
+addr = "127.0.0.1:32170" # Recommended to bind to local address first; use a reverse proxy or intranet forwarding for exposure.
 max_body_bytes = 1048576 # Maximum body size for a single Elvena request.
 queue_size = 128 # Background queue length for llm mode.
 workers = 2 # Number of background workers for llm mode.
@@ -30,9 +30,8 @@ targets = [
   # { platform = "qqonebot", type = "group", id = "987654321" },
 ]
 
-# Elwisp is enabled by default; configure only when you need to restrict tokens, override delivery strategies, or disable it.
+# Elwisp is enabled by default; configure only when overriding tools, delivery strategies, or disabling.
 [elwisps.server-watchdog]
-allowed_tokens = ["home"]
 allowed_tools = ["shell", "web_search"] # Overrides top-level allowed_tools if present.
 disabled_external_tools = ["danger_tool"] # External tools are allowed by default; only specified tools are disabled here.
 disabled_targets = [
@@ -43,27 +42,27 @@ disabled_targets = [
 enabled = false # This Elwisp is disabled only if explicitly set to enabled=false.
 ```
 
-`.env` example:
+`.env` Example:
 
 ```dotenv
 ELNIS_HOME_TOKEN=change-me
 ```
 
-Configuration Notes:
+Configuration Details:
 
 - **Startup Condition**: Elnis HTTP runtime will not start if `enabled=false`.
-- `elbot client` is a CLI-only mode; Elnis HTTP runtime will not start even if `enabled=true`. Use `elbot run` or `elbot service run` when you need to receive events.
-- `targets=[{"platform":"cli"}]` only takes effect in two cases: Elnis and the CLI are in the same `elbot run` foreground process, or the service mode has enabled the CLI remote server. Independent `elbot client` processes must connect to the server before they can receive notifications.
-- **token**: Do not write the token directly into the configuration; place it in system environment variables or the `.env` file in the config directory. `token_env` supports multiple variable names to be tried in order; `allowed_tokens` restricts which tokens can deliver on behalf of the Elwisp; if omitted, any authenticated token is allowed.
-- **Elwisp Activation**: Enabled by default. An Elwisp will receive events if `[elwisps.<name>]` is not specified, if it is specified but `enabled` is omitted, or if `enabled=true`. It is disabled only if explicitly set to `enabled=false`.
-- **Tool Whitelist**: The top-level `allowed_tools` is the default whitelist for ElBot internal tools; it is overridden if a specific Elwisp has its own `allowed_tools`. External tools are allowed by default, and specific items can be disabled using `disabled_external_tools` for an individual Elwisp.
-- **Delivery**: Allowed by default; only targets explicitly listed in `[delivery_disabled].targets` or a specific Elwisp's `disabled_targets` will be prohibited.
-- **Timeout**: Values less than or equal to 0 will use the security default values mentioned above; 0 cannot be used to disable timeouts.
+- `elbot client` is a CLI-only mode; Elnis HTTP runtime will not start even if `enabled=true`. Use `elbot run` or `elbot service run` to receive events.
+- `targets=[{"platform":"cli"}]` only takes effect in two cases: Elnis and the CLI are in the same `elbot run` foreground process, or service mode has enabled the CLI remote server. Independent `elbot client` processes must connect to the server to receive notifications.
+- **token**: Only list environment variable names in `[tokens.home].token_env`; place the keys in system environment variables or the `.env` file in the config directory. All non-empty keys are effective simultaneously, and any one of them can represent delivery for any enabled Elwisp.
+- **Elwisp Activation**: Enabled by default. If `[elwisps.<name>]` is omitted, if `enabled` is omitted, or if `enabled=true`, it will receive events; it is disabled only if explicitly set to `enabled=false`.
+- **Tool Whitelist**: The top-level `allowed_tools` is the default whitelist for ElBot internal tools; it is overridden if a specific Elwisp has its own `allowed_tools`. External tools are allowed by default; specific items can be disabled using `disabled_external_tools` for a single Elwisp.
+- **Delivery**: Allowed by default; only targets explicitly listed in `[delivery_disabled].targets` or a single Elwisp's `disabled_targets` will be prohibited.
+- **Timeout**: If less than or equal to 0, the aforementioned safe default values are used; 0 cannot be used to disable timeouts.
 - **Exposure**: Non-loopback addresses should be placed behind a reverse proxy, which should handle TLS, connection limits, and request rate limiting; application-layer timeouts cannot replace these boundaries.
 
-When you need ElBot to generate an Elwisp, simply state your requirements in a superadmin Session in work mode, for example: `@tool:elwisp_creator Help me create an Elwisp that monitors RSS updates and delivers summaries via Elnis`.
+When you need ElBot to generate an Elwisp, simply state your requirements in a superadmin Session in work mode, for example: `@tool:elwisp_creator Help me create an Elwisp that listens for RSS updates and delivers summaries via Elnis`.
 
-After starting, you can use curl to test a `direct` event:
+After starting, you can test a `direct` event using curl:
 
 ```bash
 curl -sS http://127.0.0.1:32170/elvena/v3/events \
@@ -76,12 +75,12 @@ curl -sS http://127.0.0.1:32170/elvena/v3/events \
     "id":"cpu-alert-001",
     "mode":"direct",
     "title":"Server CPU Anomaly",
-    "content":"minecraft-main CPU usage exceeded the threshold.",
+    "content":"minecraft-main CPU usage exceeded threshold.",
     "targets":[{"platform":"cli"}]
   }'
 ```
 
-Sending the same `elwisp.name + source + id` again will return a duplicate response and will not be redistributed.
+Sending the same `elwisp.name + source + id` again will return a duplicate and will not be redistributed.
 
 ## Elvena Request Example
 
