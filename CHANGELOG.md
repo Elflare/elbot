@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Elnis 的 token 去掉了分类，同时支持多个了
 - 更新文件引用输入
 - `/usage` 会跳过缺失或无效用量。
 - app.toml不再兼容旧elnis配置
@@ -15,6 +16,5 @@
 ### Fixed
 
 - 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。
-
 
 ## 历史 change log 看 release

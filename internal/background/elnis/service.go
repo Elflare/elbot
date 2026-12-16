@@ -31,7 +31,7 @@ type Options struct {
 	Media       Media
 	Config      config.ElnisConfig
 	SandboxRoot string
-	Tokens      map[string]string
+	Tokens      map[string]bool // 已解析的非空 HTTP 密钥集合。
 	Store       EventRepository
 
 	Send                SenderFunc
@@ -49,7 +49,7 @@ type Service struct {
 	media       Media
 	cfg         config.ElnisConfig
 	sandboxRoot string
-	tokens      map[string]string
+	tokens      map[string]bool
 	store       EventRepository
 
 	send                SenderFunc
@@ -96,8 +96,7 @@ func (s *Service) SetLLMEnqueuer(enqueue EnqueueLLMFunc) {
 }
 
 func (s *Service) Handle(ctx context.Context, token string, req Request) (operationresult.Result[Response], error) {
-	tokenName, ok := s.authenticate(token)
-	if !ok {
+	if !s.authenticate(token) {
 		content, _ := json.Marshal(map[string]any{"error": "unauthorized"})
 		record := globalevents.LogRecord{
 			Category:     globalevents.LogCategoryAudit,
@@ -112,7 +111,7 @@ func (s *Service) Handle(ctx context.Context, token string, req Request) (operat
 		globalevents.Log(ctx, record)
 		return operationresult.Result[Response]{Status: operationresult.Forbidden, Message: "unauthorized"}, nil
 	}
-	return s.DispatchElvena(ctx, elvena.Origin{Kind: elvena.OriginHTTPToken, Name: tokenName}, req)
+	return s.DispatchElvena(ctx, elvena.Origin{Kind: elvena.OriginHTTPToken, Name: "home"}, req)
 }
 
 func (s *Service) DispatchElvena(ctx context.Context, origin elvena.Origin, req Request) (result operationresult.Result[Response], err error) {

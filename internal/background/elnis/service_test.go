@@ -99,9 +99,11 @@ func TestHandleRejectsUnauthorizedToken(t *testing.T) {
 	service, cleanup := newTestService(t, nil)
 	defer cleanup()
 
-	result, err := service.Handle(context.Background(), "wrong", testRequest(ModeRecord))
-	if err != nil || result.Status != operationresult.Forbidden || result.Message != "unauthorized" {
-		t.Fatalf("result = %#v, err=%v", result, err)
+	for _, token := range []string{"wrong", "", " "} {
+		result, err := service.Handle(context.Background(), token, testRequest(ModeRecord))
+		if err != nil || result.Status != operationresult.Forbidden || result.Message != "unauthorized" {
+			t.Fatalf("result = %#v, err=%v", result, err)
+		}
 	}
 }
 
@@ -153,13 +155,13 @@ func TestHandleRejectsDisabledElwisp(t *testing.T) {
 	}
 }
 
-func TestHandleRejectsTokenNotAllowedForElwisp(t *testing.T) {
+func TestHandleAcceptsSecondToken(t *testing.T) {
 	service, cleanup := newTestService(t, nil)
 	defer cleanup()
 
 	req := testRequest(ModeRecord)
 	result, err := service.Handle(context.Background(), "alt-secret", req)
-	if err != nil || result.Status != operationresult.Rejected || !strings.Contains(result.Message, "not allowed") {
+	if err != nil || result.Status != operationresult.Success || !result.Data.Accepted {
 		t.Fatalf("result = %#v, err=%v", result, err)
 	}
 }
@@ -964,14 +966,14 @@ func newTestServiceWithRunner(t *testing.T, runner background.Runner, send testS
 			Enabled:      true,
 			AllowedTools: []string{"web_search"},
 			Elwisps: map[string]config.ElnisElwispConfig{
-				"watcher":    {AllowedTokens: []string{"home"}, AllowedTools: []string{"shell"}, DisabledExternalTools: []string{"danger_tool"}},
+				"watcher":    {AllowedTools: []string{"shell"}, DisabledExternalTools: []string{"danger_tool"}},
 				"configured": {},
 				"enabled":    {Enabled: boolPtr(true)},
 				"disabled":   {Enabled: boolPtr(false)},
 			},
 		},
 		SandboxRoot:         filepath.Join(t.TempDir(), "sandbox"),
-		Tokens:              map[string]string{"home": "secret", "alt": "alt-secret"},
+		Tokens:              map[string]bool{"secret": true, "alt-secret": true},
 		Store:               store,
 		IsSessionForeground: func(context.Context, string) (bool, error) { return false, nil },
 		ToolPreloader:       publicBackgroundSelections{preload.NewPreloadService(preload.PreloadOptions{Registry: registry.NewRegistry(security.DefaultPermission())})},

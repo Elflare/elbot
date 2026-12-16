@@ -27,8 +27,7 @@ type ElwispCreatorConfig struct {
 	ElnisConfigPath string   // Elnis 配置文件路径。
 	Enabled         bool     // Elnis 是否启用。
 	Addr            string   // Elnis HTTP 监听地址。
-	TokenNames      []string // 已配置的 token 名称，不包含密钥值。
-	TokenEnvNames   []string // 存放 token 的环境变量名。
+	TokenEnvNames   []string // [tokens.home] 中的环境变量名，不含密钥值。
 	AllowedTools    []string // Elnis 允许请求的工具名单。
 }
 
@@ -79,7 +78,7 @@ func buildElwispCreatorGuide(cfg ElwispCreatorConfig, err error) string {
 	}
 	b.WriteString(`// auth: Authorization: Bearer $TOKEN
 // auth: X-Elnis-Token: $TOKEN
-// token_setup: token_env 只声明变量名，token 值请设置到系统环境变量或配置目录 .env。
+// token_setup: token_env 只声明变量名，token 值请设置到系统环境变量或配置目录 .env。所有非空密钥都有效，Elwisp 使用其中任意一个即可。
 // required_fields: version="elvena.v3", elwisp.name, source, id, mode
 // direct_record_fields: content/segments/calls 至少提供一个；llm 模式仍需要 content
 // optional_fields: elwisp.tags, created_at, title, format, model_slot, tool_list_names, tools, segments, calls, meta
@@ -124,8 +123,7 @@ func writeElwispCreatorConfig(b *strings.Builder, cfg ElwispCreatorConfig, err e
 	} else {
 		writeGuideField(b, "endpoint", "unknown")
 	}
-	writeGuideList(b, "token_names", cfg.TokenNames)
-	writeGuideList(b, "token_env", cfg.TokenEnvNames)
+	writeGuideList(b, "tokens.home.token_env", cfg.TokenEnvNames)
 	writeGuideList(b, "allowed_tools", cfg.AllowedTools)
 	if err != nil {
 		writeGuideField(b, "warning", fmt.Sprintf("读取 ElBot 配置失败：%v。请提示用户修复配置后再创建 Elwisp。", err))

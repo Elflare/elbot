@@ -28,9 +28,8 @@ targets = [
   # { platform = "qqonebot", type = "group", id = "987654321" },
 ]
 
-# Elwisp 默认启用；只有需要限制 token、覆盖投递策略或禁用时才配置。
+# Elwisp 默认启用；只有需要覆盖工具、投递策略或禁用时才配置。
 [elwisps.server-watchdog]
-allowed_tokens = ["home"]
 allowed_tools = ["shell", "web_search"] # 存在时覆盖顶层 allowed_tools。
 disabled_external_tools = ["danger_tool"] # 外部工具默认允许，此处只禁用指定工具。
 disabled_targets = [
@@ -52,7 +51,7 @@ ELNIS_HOME_TOKEN=change-me
 - **启动条件**：`enabled=false` 时不启动 Elnis HTTP runtime。
 - `elbot client` 是 CLI-only 模式，即使 `enabled=true` 也不启动 Elnis HTTP runtime；需要接收事件时用 `elbot run` 或 `elbot service run`。
 - `targets=[{"platform":"cli"}]` 只在两种情况生效：Elnis 与 CLI 同处一个 `elbot run` 前台进程，或 service 模式启用了 CLI 远程服务端。独立 `elbot client` 进程需连接服务端后才能收到通知。
-- **token**：原文不写入配置，放系统环境变量或配置目录 `.env`；`token_env` 支持多个变量名按顺序尝试；`allowed_tokens` 限制哪些 token 可代表该 Elwisp 投递，不写则允许任意已认证 token。
+- **token**：只在 `[tokens.home]` 的 `token_env` 中列出环境变量名，密钥放在系统环境变量或配置目录 `.env`。所有非空密钥同时生效，任意一把都可代表任意已启用的 Elwisp 投递。
 - **Elwisp 启用**：默认启用。没写 `[elwisps.<name>]`、写了没写 `enabled`、或写了 `enabled=true` 都会接收；只有显式 `enabled=false` 才禁用。
 - **工具白名单**：顶层 `allowed_tools` 是 ElBot 内部工具的默认白名单，单个 Elwisp 的 `allowed_tools` 存在时覆盖它；外部工具默认允许，单个 Elwisp 可用 `disabled_external_tools` 禁用指定项。
 - **投递**：默认允许，只有 `[delivery_disabled].targets` 或单 Elwisp `disabled_targets` 显式列出的目标会被禁止。

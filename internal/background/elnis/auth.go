@@ -9,45 +9,20 @@ import (
 	"strings"
 
 	"elbot/internal/contextinfo"
-	"elbot/internal/elvena"
 	"elbot/internal/operationresult"
 	"elbot/internal/security"
 )
 
-func (s *Service) authenticate(token string) (string, bool) {
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return "", false
-	}
-	for name, value := range s.tokens {
-		if token == value {
-			return name, true
-		}
-	}
-	return "", false
+func (s *Service) authenticate(token string) bool {
+	return s.tokens[strings.TrimSpace(token)]
 }
 
 func (s *Service) authorizeElwisp(event Event) operationresult.Result[struct{}] {
-	policy, ok := s.cfg.Elwisps[event.Request.Elwisp.Name]
-	if !ok {
-		return operationresult.Result[struct{}]{Status: operationresult.Success}
-	}
+	policy := s.cfg.Elwisps[event.Request.Elwisp.Name]
 	if policy.Enabled != nil && !*policy.Enabled {
 		return operationresult.Result[struct{}]{Status: operationresult.Rejected, Message: fmt.Sprintf("elwisp %q is disabled", event.Request.Elwisp.Name)}
 	}
-	allowedTokens := trimStrings(policy.AllowedTokens)
-	if len(allowedTokens) == 0 {
-		return operationresult.Result[struct{}]{Status: operationresult.Success}
-	}
-	if event.Origin.Kind != elvena.OriginHTTPToken {
-		return operationresult.Result[struct{}]{Status: operationresult.Success}
-	}
-	for _, token := range allowedTokens {
-		if token == event.Origin.Name {
-			return operationresult.Result[struct{}]{Status: operationresult.Success}
-		}
-	}
-	return operationresult.Result[struct{}]{Status: operationresult.Rejected, Message: fmt.Sprintf("token %q is not allowed for elwisp %q", event.Origin.Name, event.Request.Elwisp.Name)}
+	return operationresult.Result[struct{}]{Status: operationresult.Success}
 }
 
 func (s *Service) authorizeInternalTools(ctx context.Context, event Event) (operationresult.Result[struct{}], error) {

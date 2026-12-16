@@ -19,27 +19,17 @@ func (b configBridge) ElwispCreatorConfig() (builtin.ElwispCreatorConfig, error)
 	if err != nil {
 		return builtin.ElwispCreatorConfig{AppConfigPath: b.configPath}, err
 	}
-	tokenNames := make([]string, 0, len(cfg.Elnis.Tokens))
-	tokenEnvSet := map[string]bool{}
-	for name, token := range cfg.Elnis.Tokens {
-		tokenNames = append(tokenNames, name)
-		for _, envName := range token.TokenEnv {
-			if envName = strings.TrimSpace(envName); envName != "" {
-				tokenEnvSet[envName] = true
-			}
+	var tokenEnvNames []string
+	for _, envName := range cfg.Elnis.Tokens.Home.TokenEnv {
+		if envName = strings.TrimSpace(envName); envName != "" {
+			tokenEnvNames = append(tokenEnvNames, envName)
 		}
 	}
-	sort.Strings(tokenNames)
-	tokenEnvNames := make([]string, 0, len(tokenEnvSet))
-	for envName := range tokenEnvSet {
-		tokenEnvNames = append(tokenEnvNames, envName)
-	}
-	sort.Strings(tokenEnvNames)
 	snapshot := builtin.ElwispCreatorConfig{
 		AppConfigPath: cfg.ConfigPath, ElnisConfigPath: cfg.ElnisConfigPath,
 		Enabled: cfg.Elnis.Enabled, Addr: strings.TrimSpace(cfg.Elnis.HTTP.Addr),
-		TokenNames: tokenNames, TokenEnvNames: tokenEnvNames,
-		AllowedTools: append([]string(nil), cfg.Elnis.AllowedTools...),
+		TokenEnvNames: tokenEnvNames,
+		AllowedTools:  append([]string(nil), cfg.Elnis.AllowedTools...),
 	}
 	sort.Strings(snapshot.AllowedTools)
 	return snapshot, nil

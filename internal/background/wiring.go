@@ -195,7 +195,7 @@ func NewSupervisor(ctx context.Context, cfg *config.Config, deps SupervisorDeps)
 	maint.Media = deps.Media
 	maint.RegisterCronHandlers(m.cronManager.RegisterMaintenanceHandler)
 
-	var tokens map[string]string
+	var tokens map[string]bool
 	if cfg.Elnis.Enabled {
 		var err error
 		tokens, err = resolveElnisTokens(cfg)
@@ -262,30 +262,23 @@ func enabledCronPlatforms(cfg *config.Config) []elcron.PlatformTarget {
 	return out
 }
 
-func resolveElnisTokens(cfg *config.Config) (map[string]string, error) {
-	out := map[string]string{}
+func resolveElnisTokens(cfg *config.Config) (map[string]bool, error) {
+	tokens := make(map[string]bool)
 	configDir := filepath.Dir(cfg.ConfigPath)
-	for name, tokenCfg := range cfg.Elnis.Tokens {
-		name = strings.TrimSpace(name)
-		if name == "" {
+	for _, envName := range cfg.Elnis.Tokens.Home.TokenEnv {
+		envName = strings.TrimSpace(envName)
+		if envName == "" {
 			continue
 		}
-		for _, envName := range tokenCfg.TokenEnv {
-			envName = strings.TrimSpace(envName)
-			if envName == "" {
-				continue
-			}
-			value, ok, err := config.ConfigEnv(envName, configDir)
-			if err != nil {
-				return nil, fmt.Errorf("resolve elnis token %q from %s: %w", name, envName, err)
-			}
-			if ok && strings.TrimSpace(value) != "" {
-				out[name] = strings.TrimSpace(value)
-				break
-			}
+		value, ok, err := config.ConfigEnv(envName, configDir)
+		if err != nil {
+			return nil, fmt.Errorf("resolve elnis token from %s: %w", envName, err)
+		}
+		if value = strings.TrimSpace(value); ok && value != "" {
+			tokens[value] = true
 		}
 	}
-	return out, nil
+	return tokens, nil
 }
 
 func cronJob(row *storage.CronJob) *elcron.Job {

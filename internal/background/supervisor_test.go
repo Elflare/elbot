@@ -151,7 +151,8 @@ func TestBackgroundEnabledRuntimeAndBindFailure(t *testing.T) {
 			cfg, deps := backgroundDeps(t)
 			cfg.Elnis.Enabled = true
 			t.Setenv("ELBOT_TEST_ELNIS_TOKEN", "secret")
-			cfg.Elnis.Tokens = map[string]config.ElnisTokenConfig{"test": {TokenEnv: []string{"ELBOT_TEST_ELNIS_TOKEN"}}}
+			t.Setenv("ELBOT_TEST_ELNIS_SECOND", "second")
+			cfg.Elnis.Tokens.Home.TokenEnv = []string{"ELBOT_TEST_ELNIS_TOKEN", "ELBOT_TEST_ELNIS_SECOND"}
 			cfg.Elnis.HTTP.Addr = "127.0.0.1:0"
 			if occupied {
 				listener, err := net.Listen("tcp", "127.0.0.1:0")

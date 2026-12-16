@@ -69,9 +69,8 @@ func newElnisBridgeService(t *testing.T, b elnisBridge, opts elnis.Options) *eln
 	t.Helper()
 	opts.Store = b
 	opts.Media = b
-	opts.Tokens = map[string]string{"home": "secret"}
+	opts.Tokens = map[string]bool{"secret": true}
 	opts.Config.Enabled = true
-	opts.Config.Elwisps = map[string]config.ElnisElwispConfig{"watcher": {AllowedTokens: []string{"home"}}}
 	opts.EnabledPlatforms = []string{"cli"}
 	opts.IsSessionForeground = func(context.Context, string) (bool, error) { return false, nil }
 	opts.ToolPreloader = emptyElnisSelections{}

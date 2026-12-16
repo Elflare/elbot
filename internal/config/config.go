@@ -198,10 +198,12 @@ type PlatformFilesConfig struct {
 }
 
 type ElnisConfig struct {
-	Enabled          bool                         `toml:"enabled"`
-	AllowedTools     []string                     `toml:"allowed_tools"`
-	HTTP             ElnisHTTPConfig              `toml:"http"`
-	Tokens           map[string]ElnisTokenConfig  `toml:"tokens"`
+	Enabled      bool            `toml:"enabled"`
+	AllowedTools []string        `toml:"allowed_tools"`
+	HTTP         ElnisHTTPConfig `toml:"http"`
+	Tokens       struct {
+		Home ElnisTokenConfig `toml:"home"` // 所有 Elwisp 共用的 HTTP 密钥白名单。
+	} `toml:"tokens"`
 	DeliveryDisabled ElnisDeliveryDisabledConfig  `toml:"delivery_disabled"`
 	Segment          ElnisSegmentConfig           `toml:"segment"`
 	Elwisps          map[string]ElnisElwispConfig `toml:"elwisps"`
@@ -224,7 +226,7 @@ type ElnisHTTPConfig struct {
 }
 
 type ElnisTokenConfig struct {
-	TokenEnv []string `toml:"token_env"`
+	TokenEnv []string `toml:"token_env"` // 仅存变量名；所有非空密钥同时生效。
 }
 
 type ElnisDeliveryDisabledConfig struct {
@@ -239,7 +241,6 @@ type ElnisTargetConfig struct {
 
 type ElnisElwispConfig struct {
 	Enabled               *bool               `toml:"enabled"`
-	AllowedTokens         []string            `toml:"allowed_tokens"`
 	AllowedTools          []string            `toml:"allowed_tools"`
 	DisabledExternalTools []string            `toml:"disabled_external_tools"`
 	DisabledTargets       []ElnisTargetConfig `toml:"disabled_targets"`
@@ -646,9 +647,6 @@ func (c *Config) applyElnisDefaults() {
 	}
 	if c.Elnis.HTTP.IdleTimeoutSeconds <= 0 {
 		c.Elnis.HTTP.IdleTimeoutSeconds = 60
-	}
-	if c.Elnis.Tokens == nil {
-		c.Elnis.Tokens = map[string]ElnisTokenConfig{}
 	}
 	if c.Elnis.Segment.MaxFileBytes <= 0 {
 		c.Elnis.Segment.MaxFileBytes = 100 * 1024 * 1024

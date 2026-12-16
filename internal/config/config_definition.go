@@ -217,10 +217,8 @@ func (c ElnisConfig) Validate() []Issue {
 	if !c.Enabled {
 		return nil
 	}
-	for name, token := range c.Tokens {
-		if strings.TrimSpace(name) != "" && slices.ContainsFunc(token.TokenEnv, func(value string) bool { return strings.TrimSpace(value) != "" }) {
-			return nil
-		}
+	if slices.ContainsFunc(c.Tokens.Home.TokenEnv, func(value string) bool { return strings.TrimSpace(value) != "" }) {
+		return nil
 	}
-	return []Issue{{Field: []string{"tokens"}, Level: LevelError, Topic: TopicElnis, Message: "Elnis 已启用，但没有声明非空 token_env 的 token；必须配置至少一个，名称可自定义。"}}
+	return []Issue{{Field: []string{"tokens", "home", "token_env"}, Level: LevelError, Topic: TopicElnis, Message: "Elnis 已启用，请在 [tokens.home] 的 token_env 中声明至少一个环境变量名。"}}
 }

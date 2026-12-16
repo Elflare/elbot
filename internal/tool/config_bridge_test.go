@@ -44,7 +44,7 @@ allowed_tools = ["web_extract", "web_search"]
 addr = "127.0.0.1:45678"
 
 [tokens.home]
-token_env = ["ELNIS_HOME_TOKEN"]
+token_env = ["ELNIS_HOME_TOKEN", "ELNIS_SERVER_TOKEN"]
 
 `)
 
@@ -54,7 +54,7 @@ token_env = ["ELNIS_HOME_TOKEN"]
 	}
 	for _, want := range []string{
 		"endpoint: http://127.0.0.1:45678/elvena/v3/events",
-		"token_env: [ELNIS_HOME_TOKEN]",
+		"tokens.home.token_env: [ELNIS_HOME_TOKEN, ELNIS_SERVER_TOKEN]",
 		"allowed_tools: [web_extract, web_search]",
 	} {
 		if !strings.Contains(result.Data.Content, want) {

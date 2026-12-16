@@ -15,8 +15,8 @@ write_timeout_seconds = 300     # Handler and response write deadline; direct mo
 idle_timeout_seconds = 60       # Keep-alive idle connection deadline.
 
 [tokens.home]
-# Read token values from OS environment variables or the config directory .env file.
-token_env = ["ELNIS_HOME_TOKEN", "ELNIS_HOME_TOKEN_ALT"]
+# All non-empty values from the environment or config directory .env are accepted.
+token_env = ["ELNIS_HOME_TOKEN"]
 
 # Delivery is allowed by default. Targets listed here are explicitly disabled.
 # In disabled config, platform-only disables all delivery to that platform.
@@ -32,9 +32,8 @@ max_file_bytes = 104857600  # 100MB, max per image/file segment
 download_timeout_secs = 60
 
 # Elwisp is enabled by default. Configure a named Elwisp only when you need
-# token restrictions, tool overrides, delivery disables, or explicit disable.
+# tool overrides, delivery restrictions, or explicit disable.
 # [elwisps.server-watchdog]
-# allowed_tokens = ["home"]
 # allowed_tools = ["shell", "web_search"]
 # disabled_external_tools = ["danger_tool"]
 # disabled_targets = [

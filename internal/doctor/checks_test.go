@@ -324,9 +324,9 @@ func TestElnisTokenDeclarations(t *testing.T) {
 	}{
 		{name: "disabled without tokens"},
 		{name: "enabled without tokens", enabled: true, wantErrors: 1},
-		{name: "custom token", enabled: true, tokens: map[string]any{"mine": map[string]any{"token_env": []string{"UNSET_CUSTOM_TOKEN"}}}},
-		{name: "empty token env", enabled: true, tokens: map[string]any{"mine": map[string]any{"token_env": []string{"", " "}}}, wantErrors: 1},
-		{name: "empty token name", enabled: true, tokens: map[string]any{" ": map[string]any{"token_env": []string{"TOKEN"}}}, wantErrors: 1},
+		{name: "home tokens", enabled: true, tokens: map[string]any{"home": map[string]any{"token_env": []string{"FIRST_TOKEN", "SECOND_TOKEN"}}}},
+		{name: "empty token env", enabled: true, tokens: map[string]any{"home": map[string]any{"token_env": []string{"", " "}}}, wantErrors: 1},
+		{name: "other group without home", enabled: true, tokens: map[string]any{"mine": map[string]any{"token_env": []string{"TOKEN"}}}, wantErrors: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, service := fixture(t)
