@@ -37,7 +37,15 @@ type openAIChoice struct {
 type openAIDelta struct {
 	Content          string                `json:"content"`
 	ReasoningContent string                `json:"reasoning_content"`
+	Reasoning        string                `json:"reasoning"` // vLLM 等实现使用的别名
 	ToolCalls        []openAIToolCallDelta `json:"tool_calls"`
+}
+
+func (d openAIDelta) reasoningText() string {
+	if d.ReasoningContent != "" {
+		return d.ReasoningContent
+	}
+	return d.Reasoning
 }
 
 type openAIToolCallDelta struct {

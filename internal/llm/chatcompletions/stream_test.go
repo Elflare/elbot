@@ -49,6 +49,16 @@ func TestChatStream_CompletedOutput(t *testing.T) {
 			reasoning: "think done",
 			finish:    "stop",
 		},
+		{
+			name: "reasoning alias and precedence",
+			frames: []string{
+				`{"choices":[{"delta":{"reasoning":"think","reasoning_content":"think"}}]}`,
+				`{"choices":[{"delta":{"content":"ok","reasoning":" alias"},"finish_reason":"stop"}]}`,
+			},
+			text:      "ok",
+			reasoning: "think alias",
+			finish:    "stop",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			frames := append(slices.Clone(tt.frames),

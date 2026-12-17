@@ -70,7 +70,7 @@ func (a *Client) readStream(ctx context.Context, sse *httpclient.SSE, out chan<-
 			continue
 		}
 		choice := raw.Choices[0]
-		chunk := Chunk{DeltaContent: choice.Delta.Content, DeltaReasoningContent: choice.Delta.ReasoningContent}
+		chunk := Chunk{DeltaContent: choice.Delta.Content, DeltaReasoningContent: choice.Delta.reasoningText()}
 		if choice.FinishReason != nil {
 			chunk.FinishReason = *choice.FinishReason
 			if chunk.FinishReason == "length" || chunk.FinishReason == "content_filter" {
