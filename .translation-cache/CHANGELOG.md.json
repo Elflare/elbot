@@ -1,13 +1,5 @@
 {
   "segments": {
-    "CHANGELOG.md:section:57f727b96d065f669d81a530328382aee9665921226d7df3e565c0204b341527": {
-      "kind": "section",
-      "source": "### Fixed\n\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n",
-      "source_file": "CHANGELOG.md",
-      "source_hash": "fde94c07fb2723976c39fa7533353cb17db84b5b38e54e5863fa16d9451ffc62",
-      "translation": "### Fixed\n\n- Fixed the issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.\n\n",
-      "updated_at": 1797410192
-    },
     "CHANGELOG.md:section:81a7c53c29f3e5a95480cfb50537579f1cc9388bd54d72925522d1bff5dea5e9": {
       "kind": "section",
       "source": "### Added\n\n- 新增 `api_mode = \"gemini\"`，支持Gemini `GenerateContent` API。\n\n",
@@ -15,6 +7,14 @@
       "source_hash": "d452b3cb59b9cb6602530db57171a0f52bf0991931be6c9d29f45bdc20709204",
       "translation": "### Added\n\n- Added `api_mode = \"gemini\"`, supporting the Gemini `GenerateContent` API.\n\n",
       "updated_at": 1797404617
+    },
+    "CHANGELOG.md:section:a21e0f4f2aad3eda604d1e279c2c61bc486452adb6f8582f6ca1d75cd75fc411": {
+      "kind": "section",
+      "source": "### Fixed\n\n- 修复 `shell` 退出bug\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n",
+      "source_file": "CHANGELOG.md",
+      "source_hash": "c863200d7937eca006bdc8bef2a70a1393f0dd52fb3b9e85b6f0a625ac0477e5",
+      "translation": "### Fixed\n\n- Fixed `shell` exit bug\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.\n\n",
+      "updated_at": 1797596218
     },
     "CHANGELOG.md:section:a751a3c9584adfe4402981c5d1baf64171fef04985503c641f036bfb41877b3d": {
       "kind": "section",
@@ -34,8 +34,8 @@
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "fa39496cb691d10be563d36d5cdf4fd84eaf20147d11d5beeeec00e1d0fe7ed4",
+  "source_hash": "39df174e832138147c382e548e1ea475148e3a2b85d8adfedd73043aca9f0c2d",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1797410192,
+  "updated_at": 1797596218,
   "version": 3
 }
