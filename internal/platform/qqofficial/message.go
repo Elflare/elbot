@@ -107,7 +107,8 @@ func (a *Adapter) handleInboundMessage(ctx context.Context, handler share.Messag
 		name = nickname
 	}
 	messageCtx := share.MessageContext{
-		CommandReply: a,
+		CommandReply:  a,
+		MediaResolver: a,
 		Conversation: contextinfo.Conversation{
 			Source: contextinfo.Source{
 				Platform: a.Name(),

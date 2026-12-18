@@ -13,7 +13,7 @@ import (
 )
 
 func TestPlatformSourcesAndResolverContract(t *testing.T) {
-	for _, kind := range []string{"existing", "url", "resolved-id", "resolved-url", "file", "bytes", "empty-bytes"} {
+	for _, kind := range []string{"existing", "url", "direct-url", "resolved-id", "resolved-url", "file", "bytes", "empty-bytes"} {
 		t.Run(kind, func(t *testing.T) {
 			calls, imports := 0, 0
 			info := share.MediaInfo{ID: "saved"}
@@ -46,6 +46,9 @@ func TestPlatformSourcesAndResolverContract(t *testing.T) {
 				},
 				bytes: func(ctx context.Context, b []byte, input share.Input, limits share.ImportLimits) (share.MediaInfo, error) {
 					check(ctx, input, limits)
+					if kind == "url" && string(b) != "downloaded" {
+						t.Error("platform bytes not imported")
+					}
 					if kind == "empty-bytes" && len(b) != 0 {
 						t.Error(b)
 					}
@@ -58,7 +61,7 @@ func TestPlatformSourcesAndResolverContract(t *testing.T) {
 				segment.MediaID = "saved"
 				segment.Size = 1000
 			}
-			if kind == "url" {
+			if kind == "url" || kind == "direct-url" {
 				segment.URL = "https://host/file"
 				segment.MIMEType = "text/plain"
 			}
@@ -69,6 +72,8 @@ func TestPlatformSourcesAndResolverContract(t *testing.T) {
 				}
 				source := delivery.Source{MIMEType: "text/plain"}
 				switch kind {
+				case "url":
+					source.Data = []byte("downloaded")
 				case "resolved-id":
 					source.MediaID = "saved"
 				case "resolved-url":
@@ -82,14 +87,17 @@ func TestPlatformSourcesAndResolverContract(t *testing.T) {
 				}
 				return operationresult.Result[delivery.Source]{Status: operationresult.Success, Data: source}, nil
 			}
+			if kind == "direct-url" {
+				resolver = nil
+			}
 			got, err := m.ImportPlatform(t.Context(), "platform", resolver, segment)
 			if err != nil || got.Status != operationresult.Success || got.Data != info {
 				t.Fatalf("%+v %v", got, err)
 			}
-			if (kind == "existing" || kind == "url") && calls != 0 {
+			if (kind == "existing" || kind == "direct-url") && calls != 0 {
 				t.Fatal("unneeded resolver")
 			}
-			if kind != "existing" && kind != "url" && calls != 1 {
+			if kind != "existing" && kind != "direct-url" && calls != 1 {
 				t.Fatal("resolver not called")
 			}
 			if (kind == "existing" || kind == "resolved-id") && imports != 0 {

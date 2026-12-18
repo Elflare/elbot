@@ -285,18 +285,22 @@ func TestHandleEventMediaRemainsRaw(t *testing.T) {
 }
 
 func TestResolveMediaUsesPlatformOnlyOnDemand(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(r.URL.Path))
+	}))
+	defer server.Close()
 	for _, tc := range []struct {
-		name       string
-		kind       share.MessageSegmentType
-		data       string
-		url, path  string
-		limit      int64
-		wantStatus operationresult.Status
+		name          string
+		kind          share.MessageSegmentType
+		data          string
+		content, path string
+		limit         int64
+		wantStatus    operationresult.Status
 	}{
-		{name: "file URL preferred", kind: share.SegmentFile, data: `{"file":"C:/remote.txt","url":"https://example.com/file","file_size":"9"}`, url: "https://example.com/file", limit: 10},
+		{name: "file URL preferred", kind: share.SegmentFile, data: `{"file":"C:/remote.txt","url":"https://example.com/file","file_size":"9"}`, content: "/file", limit: 10},
 		{name: "file path", kind: share.SegmentFile, data: `{"file":"C:/remote.txt","file_size":"9"}`, path: "C:/remote.txt", limit: 10},
 		{name: "file oversized", kind: share.SegmentFile, data: `{"file":"C:/remote.txt","file_size":"11"}`, limit: 10, wantStatus: operationresult.Rejected},
-		{name: "image URL preferred", kind: share.SegmentImage, data: `{"file":"C:/remote.png","url":"https://example.com/image"}`, url: "https://example.com/image", limit: 10},
+		{name: "image URL preferred", kind: share.SegmentImage, data: `{"file":"C:/remote.png","url":"https://example.com/image"}`, content: "/image", limit: 10},
 		{name: "image path", kind: share.SegmentImage, data: `{"file":"C:/remote.png"}`, path: "C:/remote.png", limit: 10},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -311,7 +315,8 @@ func TestResolveMediaUsesPlatformOnlyOnDemand(t *testing.T) {
 				if req.Action != action || req.Params["file"] != "id-1" {
 					t.Errorf("API request = %#v", req)
 				}
-				return response{Status: "ok", Data: []byte(tc.data), Echo: req.Echo}
+				data := strings.ReplaceAll(tc.data, "https://example.com", server.URL)
+				return response{Status: "ok", Data: []byte(data), Echo: req.Echo}
 			})
 			got, err := adapter.ResolveMedia(context.Background(), share.MessageSegment{Type: share.MessageSegmentType(tc.kind), PlatformFileID: "id-1", Name: "display-name"}, tc.limit)
 			if err != nil || calls != 1 {
@@ -321,8 +326,8 @@ func TestResolveMediaUsesPlatformOnlyOnDemand(t *testing.T) {
 			if wantStatus == "" {
 				wantStatus = operationresult.Success
 			}
-			if got.Status != wantStatus || (wantStatus == operationresult.Success && (got.Data.URL != tc.url || got.Data.Path != tc.path)) {
-				t.Fatalf("source = %+v, want status %s and source %q/%q", got, wantStatus, tc.url, tc.path)
+			if got.Status != wantStatus || got.Data.URL != "" || string(got.Data.Data) != tc.content || got.Data.Path != tc.path {
+				t.Fatalf("source = %+v, want status %s and content/path %q/%q", got, wantStatus, tc.content, tc.path)
 			}
 		})
 	}

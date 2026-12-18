@@ -113,10 +113,18 @@ func TestForwardReturnsAdmissionError(t *testing.T) {
 	down := testSignal[int, int](t, Options[int]{Single: true, Concurrency: 1, Capacity: 1})
 	started, release := make(chan struct{}), make(chan struct{})
 	defer close(release)
-	connect(t, down, func(context.Context, int) (int, error) { close(started); <-release; return 0, nil }, ConnectOptions{})
+	connect(t, down, func(_ context.Context, n int) (int, error) {
+		if n == 0 {
+			close(started)
+			<-release
+		}
+		return n, nil
+	}, ConnectOptions{})
 	_, _ = down.emit(t.Context(), 0, true)
 	<-started
-	_, _ = down.emit(t.Context(), 0, true)
+	if _, err := down.emit(t.Context(), 1, true); err != nil {
+		t.Fatal(err)
+	}
 	up := testSignal[int, int](t, Options[int]{Single: true})
 	_, err := up.ConnectForward(func(ctx context.Context, n int) (context.Context, *Signal[int, int], int) { return ctx, down, n }, ConnectOptions{})
 	if err != nil {

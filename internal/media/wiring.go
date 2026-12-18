@@ -45,9 +45,10 @@ func NewMediaCenter(ctx context.Context, cfg *config.Config, deps MediaCenterDep
 		return nil, fmt.Errorf("unsupported media backend %q", deliveryConfig.Backend)
 	}
 	local := &backend.LocalBackend{Root: filepath.Join(filepath.Dir(cfg.Sandbox.Root), "media")}
+	downloadTimeout := time.Duration(cfg.PlatformFiles.DownloadTimeoutSecs) * time.Second
 	objects, err := object.NewManager(ctx, object.Options{
 		Backend: objectBackend, MaxImportBytes: cfg.PlatformFiles.MaxReceiveFileBytes,
-		DownloadTimeout: time.Duration(cfg.PlatformFiles.DownloadTimeoutSecs) * time.Second, Media: cfg.Media, Now: time.Now,
+		DownloadTimeout: downloadTimeout, Media: cfg.Media, Now: time.Now,
 	}, object.Deps{
 		Media: deps.Store, References: deps.Store, Local: local, Remote: remote,
 	})
@@ -61,7 +62,8 @@ func NewMediaCenter(ctx context.Context, cfg *config.Config, deps MediaCenterDep
 	m.transfer = transfer.NewManager(objects, transfer.Options{
 		Log:     events.Log,
 		Backend: deliveryConfig.Backend, MaxDirectBase64Bytes: deliveryConfig.MaxDirectBase64Bytes,
-		MaxImportBytes: cfg.PlatformFiles.MaxReceiveFileBytes,
+		MaxImportBytes:  cfg.PlatformFiles.MaxReceiveFileBytes,
+		DownloadTimeout: downloadTimeout,
 	})
 	if err := m.connectUsageFinished(); err != nil {
 		return nil, err

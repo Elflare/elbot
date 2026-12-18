@@ -1,9 +1,12 @@
 // attachment.go 将入站附件转换为媒体片段，整理类型、名称、来源和大小事实。
-// 这里只解析附件元数据，不下载或持久化媒体。
+// 入站时只解析元数据，使用附件时再下载。
 
 package qqofficial
 
 import (
+	"context"
+	"elbot/internal/delivery"
+	"elbot/internal/operationresult"
 	"elbot/internal/platform/share"
 	"fmt"
 	"mime"
@@ -11,6 +14,14 @@ import (
 	"path/filepath"
 	"strings"
 )
+
+func (a *Adapter) ResolveMedia(ctx context.Context, segment share.MessageSegment, maxBytes int64) (operationresult.Result[delivery.Source], error) {
+	if segment.URL == "" {
+		return operationresult.Result[delivery.Source]{Status: operationresult.Unavailable, Message: "platform media source unavailable"}, nil
+	}
+	download, err := share.DownloadMedia(ctx, segment.URL, maxBytes)
+	return download.Result, err
+}
 
 func inboundAttachmentSegments(attachments []messageAttachment) []share.MessageSegment {
 	segments := make([]share.MessageSegment, 0, len(attachments))

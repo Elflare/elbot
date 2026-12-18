@@ -64,9 +64,18 @@ func (m *Manager) ImportPlatform(ctx context.Context, platformName string, resol
 	if segment.Size > m.options.MaxImportBytes {
 		return operationresult.Result[share.MediaInfo]{Status: operationresult.Rejected, Message: fmt.Sprintf("media exceeds import limit of %d bytes", m.options.MaxImportBytes)}, nil
 	}
-	source := delivery.Source{URL: strings.TrimSpace(segment.URL)}
-	if source.URL == "" && resolver != nil {
-		resolved, err := resolver(ctx, segment, m.options.MaxImportBytes)
+	var source delivery.Source
+	if resolver == nil {
+		source.URL = strings.TrimSpace(segment.URL)
+	} else {
+		// 已提供直链的平台也负责下载，协议鉴权和重试留在适配器内。
+		downloadCtx := ctx
+		if m.options.DownloadTimeout > 0 {
+			var cancel context.CancelFunc
+			downloadCtx, cancel = context.WithTimeout(ctx, m.options.DownloadTimeout)
+			defer cancel()
+		}
+		resolved, err := resolver(downloadCtx, segment, m.options.MaxImportBytes)
 		if err != nil {
 			return operationresult.Result[share.MediaInfo]{}, err
 		}

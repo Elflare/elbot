@@ -222,7 +222,6 @@ func (s *Signal[T, R]) emit(ctx context.Context, event T, synchronous bool) (*em
 					return err
 				}
 				forwarded = true
-				child.onExit(func() { taskCancel(); entry.connection.release(owned); e.exit() })
 				if synchronous {
 					child.onComplete(func(results []Result[R]) {
 						stopTask()
@@ -235,6 +234,14 @@ func (s *Signal[T, R]) emit(ctx context.Context, event T, synchronous bool) (*em
 						taskCancel()
 					})
 				}
+				child.onExit(func() {
+					// 同步转发在 onComplete 提交结果后取消，避免退出先触发取消结果。
+					if !synchronous {
+						taskCancel()
+					}
+					entry.connection.release(owned)
+					e.exit()
+				})
 				return nil
 			}
 			if synchronous {

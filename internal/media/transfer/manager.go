@@ -5,6 +5,7 @@ import (
 	"context"
 	"elbot/internal/events"
 	"sync"
+	"time"
 
 	"elbot/internal/media/share"
 )
@@ -15,6 +16,7 @@ type Options struct {
 	Backend              string                                  // 模型交付模式：base64、s3 或 hybrid。
 	MaxDirectBase64Bytes int64                                   // 直接内联的请求媒体总字节上限。
 	MaxImportBytes       int64                                   // 平台解析和来源大小预检的上限。
+	DownloadTimeout      time.Duration                           // 平台获取单项媒体的总时限，包含协议重试。
 }
 
 // Manager 只借用对象操作，不持有仓储或具体后端。

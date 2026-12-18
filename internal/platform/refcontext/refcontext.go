@@ -162,8 +162,33 @@ func (deps Options) Apply(ctx context.Context, opts share.ReferenceOptions) (sha
 	return result, nil
 }
 
-func restoreHistoryMedia(ctx context.Context, deps Options, row storage.ChatMessage, segments []share.MessageSegment) error {
-	if !slices.ContainsFunc(segments, func(s share.MessageSegment) bool { return s.Type == share.SegmentImage || s.Type == share.SegmentFile }) {
+// 附件序号不计正文和提及，和历史媒体关联使用相同的顺序。
+func mediaSegments(segments []share.MessageSegment) []*share.MessageSegment {
+	var media []*share.MessageSegment
+	for i := range segments {
+		if segments[i].Type == share.SegmentImage || segments[i].Type == share.SegmentFile {
+			media = append(media, &segments[i])
+		}
+	}
+	return media
+}
+
+// 事件可能只带部分附件。序列不匹配时保留历史来源，避免串图。
+func preferEventMediaURLs(history, event []*share.MessageSegment) {
+	if !slices.EqualFunc(history, event, func(a, b *share.MessageSegment) bool {
+		return a.Type == b.Type && (a.PlatformFileID == "" || b.PlatformFileID == "" || a.PlatformFileID == b.PlatformFileID)
+	}) {
+		return
+	}
+	for i, segment := range history {
+		if segment.MediaID == "" && strings.TrimSpace(event[i].URL) != "" {
+			segment.URL = event[i].URL
+		}
+	}
+}
+
+func restoreHistoryMedia(ctx context.Context, deps Options, row storage.ChatMessage, media []*share.MessageSegment) error {
+	if len(media) == 0 {
 		return nil
 	}
 	associations, err := deps.FindHistory(ctx, row.Platform, row.ChatType, row.ChatID, row.PlatformMessageID)
@@ -176,14 +201,8 @@ func restoreHistoryMedia(ctx context.Context, deps Options, row storage.ChatMess
 			byIndex[association.MediaIndex] = association
 		}
 	}
-	mediaIndex := 0
-	for i := range segments {
-		segment := &segments[i]
-		if segment.Type != share.SegmentImage && segment.Type != share.SegmentFile {
-			continue
-		}
-		mediaIndex++
-		association, ok := byIndex[mediaIndex]
+	for i, segment := range media {
+		association, ok := byIndex[i+1]
 		if !ok || association.Kind != string(segment.Type) {
 			continue
 		}
@@ -220,9 +239,11 @@ func referenceSource(ctx context.Context, deps Options, opts share.ReferenceOpti
 	}
 	if row != nil {
 		segments := historySegments(*row)
-		if err := restoreHistoryMedia(ctx, deps, *row, segments); err != nil {
+		media := mediaSegments(segments)
+		if err := restoreHistoryMedia(ctx, deps, *row, media); err != nil {
 			return share.ReferencedMessage{}, false, err
 		}
+		preferEventMediaURLs(media, mediaSegments(opts.EventQuote.Segments))
 		if len(segments) > 0 || strings.TrimSpace(row.Text) != "" {
 			return share.ReferencedMessage{Text: row.Text, Segments: segments}, true, nil
 		}
