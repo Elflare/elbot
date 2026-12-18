@@ -3,6 +3,7 @@
 package processenv
 
 import (
+	"context"
 	"os/exec"
 	"syscall"
 )
@@ -21,6 +22,13 @@ func ConfigureCommand(cmd *exec.Cmd) {
 // still call Wait to join process exit and stdout/stderr collection.
 func KillProcessTree(cmd *exec.Cmd) error {
 	return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+}
+
+// A configured Unix command already owns its process group and needs no
+// additional startup or wait logic.
+type shellProcess struct {
+	*exec.Cmd
+	ctx context.Context
 }
 
 // ExitCanceled reports native exit evidence for a termination requested by us.

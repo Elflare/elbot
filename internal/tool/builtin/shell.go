@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -174,26 +173,9 @@ func (t ShellTool) PrepareCall(ctx context.Context, req toolshare.CallRequest, i
 		cmd := shellCommand(runCtx, environment, cmdText)
 		cmd.Dir = workDir
 		var stdout, stderr toolshare.ProcessOutput
-		cmd.Stdout = &stdout
-		cmd.Stderr = &stderr
-		cancelCommand := cmd.Cancel
-		cancelRequested := make(chan error, 1)
-		cmd.Cancel = func() error {
-			err := cancelCommand()
-			cancelRequested <- err
-			return err
-		}
-		err := cmd.Run()
-		select {
-		case cancelErr := <-cancelRequested:
-			if cancelErr != nil {
-				if !errors.Is(cancelErr, os.ErrProcessDone) && !errors.Is(err, cancelErr) {
-					events.AsyncLog(ctx, events.LogRecord{Category: events.LogCategoryLog, Level: slog.LevelWarn, EventName: "shell_process_cleanup_failed", Module: "tool", Content: cancelErr.Error(), Identity: events.LogIdentityFromContext(ctx), ResultStatus: events.LogStatus(cancelErr)})
-				}
-			} else if processenv.ExitCanceled(cmd, true) {
-				err = runCtx.Err()
-			}
-		default:
+		err, cleanupErr := processenv.RunShell(runCtx, cmd, &stdout, &stderr)
+		if cleanupErr != nil {
+			events.AsyncLog(ctx, events.LogRecord{Category: events.LogCategoryLog, Level: slog.LevelWarn, EventName: "shell_process_cleanup_failed", Module: "tool", Content: cleanupErr.Error(), Identity: events.LogIdentityFromContext(ctx), ResultStatus: events.LogStatus(cleanupErr)})
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
 			message := fmt.Sprintf("shell timed out: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
