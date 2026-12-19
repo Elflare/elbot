@@ -5,9 +5,9 @@ package qqofficial
 import (
 	"bytes"
 	"context"
+	"elbot/internal/httpx"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -58,15 +58,11 @@ func (s *tokenSource) refresh(ctx context.Context, force bool) (string, error) {
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := s.client.Do(req)
+	resp, err := httpx.Do(s.client, req, 0)
 	if err != nil {
 		return "", fmt.Errorf("get qqofficial access token: %w", err)
 	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
+	data := resp.Body
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", fmt.Errorf("get qqofficial access token: http %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
 	}

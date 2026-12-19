@@ -115,9 +115,17 @@ func (row HistoryMessage) historyKey() share.HistoryKey {
 	return share.HistoryKey{ID: row.ID, Platform: row.Platform, ChatID: row.ChatID, MessageID: row.MessageID, ChatType: row.ChatType}
 }
 
-// HistoryIDs 只查询有效历史关联和输出缓存，不下载媒体。
-func (m *MediaCenter) HistoryIDs(ctx context.Context, row HistoryMessage) (map[int]string, error) {
-	return m.objects.HistoryIDs(ctx, row.historyKey())
+// CachedHistoryMedia 按从 1 开始的媒体序号查询可用缓存，不下载或写入关联。
+func (m *MediaCenter) CachedHistoryMedia(ctx context.Context, row HistoryMessage) (map[int]HistoryMedia, error) {
+	entries, err := m.objects.LoadHistoryMedia(ctx, row.historyKey())
+	if err != nil {
+		return nil, err
+	}
+	cached := make(map[int]HistoryMedia, len(entries))
+	for index, entry := range entries {
+		cached[index] = HistoryMedia{MediaID: entry.Media.ID, Kind: entry.Kind, Output: entry.Output}
+	}
+	return cached, nil
 }
 
 // AssociateHistory 关联已归档的媒体与历史位置。

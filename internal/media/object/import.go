@@ -2,9 +2,11 @@ package object
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"elbot/internal/events"
+	"elbot/internal/httpx"
 	"elbot/internal/operationresult"
 	"errors"
 	"fmt"
@@ -22,47 +24,34 @@ import (
 	"elbot/internal/storage"
 )
 
-// ImportBytes 复用统一导入链。
+// ImportBytes 直接归档现有字节，不再经 Reader 复制。
 func (m *Manager) ImportBytes(ctx context.Context, data []byte, input share.Input, limits share.ImportLimits) (operationresult.Result[share.MediaInfo], error) {
-	return m.ImportReader(ctx, bytes.NewReader(data), int64(len(data)), input, limits)
+	return m.importData(ctx, data, input, m.importLimit(limits))
 }
 
-// ImportURL 下载内容，来源中的凭据不会进入持久化记录或下载错误。
+func (m *Manager) importLimit(limits share.ImportLimits) int64 {
+	if limits.MaxImportBytes > 0 {
+		return min(limits.MaxImportBytes, m.options.MaxImportBytes)
+	}
+	return m.options.MaxImportBytes
+}
+
+// ImportURL 只给下载阶段设置超时，归档仍使用调用方的上下文。
 func (m *Manager) ImportURL(ctx context.Context, rawURL string, input share.Input, limits share.ImportLimits) (operationresult.Result[share.MediaInfo], error) {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return operationresult.Result[share.MediaInfo]{Status: operationresult.InvalidArguments, Message: "invalid media URL"}, nil
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return operationresult.Result[share.MediaInfo]{}, fmt.Errorf("create media request: %w", err)
-	}
 	if limits.DownloadTimeout <= 0 {
 		limits.DownloadTimeout = m.options.DownloadTimeout
 	}
-	response, err := (&http.Client{Timeout: limits.DownloadTimeout}).Do(request)
-	if err != nil {
-		var downloadError *url.Error
-		if errors.As(err, &downloadError) {
-			err = downloadError.Err
-		}
-		return operationresult.Result[share.MediaInfo]{}, fmt.Errorf("download media: %w", err)
+	maxBytes := m.importLimit(limits)
+	client := &http.Client{Timeout: limits.DownloadTimeout}
+	download, err := httpx.Get(ctx, client, rawURL, maxBytes)
+	if err != nil || download.Status != operationresult.Success {
+		return operationresult.Result[share.MediaInfo]{Status: download.Status, Message: download.Message}, err
 	}
-	defer response.Body.Close()
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-		return operationresult.Result[share.MediaInfo]{Status: operationresult.Failed, Message: "download media: " + string(body)}, nil
-	}
-	if input.Source.URL == "" {
-		input.Source.URL = u.String()
-	}
-	if input.MIMEType == "" {
-		input.MIMEType = response.Header.Get("Content-Type")
-	}
-	if input.Name == "" {
-		input.Name = u.String()
-	}
-	return m.ImportReader(ctx, response.Body, response.ContentLength, input, limits)
+	rawURL = strings.TrimSpace(rawURL)
+	input.Source.URL = cmp.Or(input.Source.URL, rawURL)
+	input.MIMEType = cmp.Or(input.MIMEType, download.Data.Header.Get("Content-Type"))
+	input.Name = cmp.Or(input.Name, rawURL)
+	return m.importData(ctx, download.Data.Body, input, maxBytes)
 }
 
 // ImportFile 打开普通文件并归档，调用方负责其业务路径范围。
@@ -94,10 +83,7 @@ func (m *Manager) ImportReader(ctx context.Context, input io.Reader, size int64,
 	if err := ctx.Err(); err != nil {
 		return operationresult.Result[share.MediaInfo]{}, err
 	}
-	maxBytes := m.options.MaxImportBytes
-	if limits.MaxImportBytes > 0 && limits.MaxImportBytes < maxBytes {
-		maxBytes = limits.MaxImportBytes
-	}
+	maxBytes := m.importLimit(limits)
 	if size > maxBytes {
 		return operationresult.Result[share.MediaInfo]{Status: operationresult.Rejected, Message: fmt.Sprintf("media exceeds import limit of %d bytes", maxBytes)}, nil
 	}
@@ -105,7 +91,14 @@ func (m *Manager) ImportReader(ctx context.Context, input io.Reader, size int64,
 	if err != nil {
 		return operationresult.Result[share.MediaInfo]{}, fmt.Errorf("read media: %w", err)
 	}
-	size = int64(len(data))
+	return m.importData(ctx, data, spec, maxBytes)
+}
+
+func (m *Manager) importData(ctx context.Context, data []byte, spec share.Input, maxBytes int64) (operationresult.Result[share.MediaInfo], error) {
+	if err := ctx.Err(); err != nil {
+		return operationresult.Result[share.MediaInfo]{}, err
+	}
+	size := int64(len(data))
 	if size > maxBytes {
 		return operationresult.Result[share.MediaInfo]{Status: operationresult.Rejected, Message: fmt.Sprintf("media exceeds import limit of %d bytes", maxBytes)}, nil
 	}
@@ -120,6 +113,7 @@ func (m *Manager) ImportReader(ctx context.Context, input io.Reader, size int64,
 	if spec.MIMEType == "" {
 		spec.MIMEType = detected
 	}
+	var err error
 	spec.MIMEType, _, err = mime.ParseMediaType(spec.MIMEType)
 	if err != nil {
 		return operationresult.Result[share.MediaInfo]{Status: operationresult.InvalidArguments, Message: fmt.Sprintf("invalid media MIME type: %v", err)}, nil

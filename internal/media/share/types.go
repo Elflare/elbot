@@ -50,5 +50,6 @@ type HistoryKey struct {
 type HistoryEntry struct {
 	Media      MediaInfo // 可用媒体的通用信息。
 	Associated bool      // 已存在与历史身份及媒体匹配的持久关联。
-	Kind       string    // 匹配关联的媒体种类，用于判断是否需要更新。
+	Kind       string    // 可用媒体的种类。
+	Output     bool      // 命中有效的发送输出缓存。
 }

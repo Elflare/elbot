@@ -4,6 +4,7 @@ import (
 	"context"
 	"elbot/internal/contextinfo"
 	"elbot/internal/llm"
+	"elbot/internal/media"
 	"elbot/internal/testutil"
 	"fmt"
 	"path/filepath"
@@ -56,8 +57,10 @@ func TestReferenceHistoryNumberAndAssistant(t *testing.T) {
 			return share.ReferencedMessage{SenderID: tc.sender, SenderName: tc.name, Text: "正文"}, true, nil
 		}}
 		deps := newRefTestOptions(newRefTestStore(t), history)
-		deps.FindHistory = func(context.Context, string, contextinfo.ChatType, string, string) ([]storage.HistoryMedia, error) {
-			t.Fatal("text-only reference queried media associations")
+		deps.CachedHistoryMedia = func(_ context.Context, key media.HistoryMessage) (map[int]media.HistoryMedia, error) {
+			if key.ID != "" {
+				t.Fatal("text-only reference queried media associations")
+			}
 			return nil, nil
 		}
 		got, err := deps.Apply(ctx, opts)
@@ -325,10 +328,8 @@ func newRefTestOptions(store *storage.Supervisor, history storage.ChatHistoryRep
 		ResolveContinuation: func(ctx context.Context, opts share.ReferenceOptions, message storage.Message) (string, string, error) {
 			return service.ResolveReference(ctx, sessionshare.Scope{Owner: opts.Owner, Platform: opts.Platform, ChatType: opts.ChatType, ChatID: opts.ChatID}, message)
 		},
-		FindHistory: store.FindHistory,
-		GetMedia:    store.GetMedia,
-		FindOutputs: store.FindOutputs,
-		ChatHistory: history,
+		CachedHistoryMedia: func(context.Context, media.HistoryMessage) (map[int]media.HistoryMedia, error) { return nil, nil },
+		ChatHistory:        history,
 	}
 }
 

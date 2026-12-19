@@ -25,7 +25,7 @@ type Deps struct {
 		GetBySeq(context.Context, string, contextinfo.ChatType, string, int64, bool) (*storage.ChatMessage, error)
 	}
 	Media interface {
-		HistoryIDs(context.Context, media.HistoryMessage) (map[int]string, error)
+		CachedHistoryMedia(context.Context, media.HistoryMessage) (map[int]media.HistoryMedia, error)
 		GetHistoryMediaBatch(context.Context, []media.HistoryMediaRequest, func(context.Context, string, media.PlatformMedia, int64) (operationresult.Result[delivery.Source], error), media.HistoryFetchOptions) ([]toolshare.HistoryMediaResult, error)
 		ValidateImage(context.Context, string) (operationresult.Result[toolshare.MediaInfo], error)
 		ImportURL(context.Context, string, toolshare.MediaImportOptions) (operationresult.Result[toolshare.MediaInfo], error)
@@ -61,13 +61,13 @@ func (b *Deps) message(ctx context.Context, row storage.ChatMessage) (Message, e
 	if len(segments) == 0 {
 		return message, nil
 	}
-	ids, err := b.Media.HistoryIDs(ctx, history)
+	cached, err := b.Media.CachedHistoryMedia(ctx, history)
 	if err != nil {
 		return Message{}, err
 	}
 	message.Media = make([]MediaItem, len(segments))
 	for i, segment := range segments {
-		message.Media[i] = MediaItem{IsImage: segment.Type == "image", MediaID: ids[i+1]}
+		message.Media[i] = MediaItem{IsImage: segment.Type == "image", MediaID: cached[i+1].MediaID}
 	}
 	return message, nil
 }

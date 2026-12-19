@@ -29,9 +29,9 @@ type mediaProbe struct {
 	ids int
 }
 
-func (p *mediaProbe) HistoryIDs(context.Context, media.HistoryMessage) (map[int]string, error) {
+func (p *mediaProbe) CachedHistoryMedia(context.Context, media.HistoryMessage) (map[int]media.HistoryMedia, error) {
 	p.ids++
-	return map[int]string{2: "cached"}, nil
+	return map[int]media.HistoryMedia{2: {MediaID: "cached", Kind: "image"}}, nil
 }
 func (p *mediaProbe) GetHistoryMediaBatch(_ context.Context, req []media.HistoryMediaRequest, _ func(context.Context, string, media.PlatformMedia, int64) (operationresult.Result[delivery.Source], error), _ media.HistoryFetchOptions) ([]share.HistoryMediaResult, error) {
 	return make([]share.HistoryMediaResult, len(req)), nil

@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/md5"
 	"crypto/sha1"
+	"elbot/internal/httpx"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -124,15 +125,11 @@ func (c *apiClient) doJSONWithRetry(ctx context.Context, method, path string, in
 		return err
 	}
 	req.Header.Set("Authorization", "QQBot "+token)
-	resp, err := c.http.Do(req)
+	resp, err := httpx.Do(c.http, req, 0)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
+	data := resp.Body
 	if resp.StatusCode == http.StatusUnauthorized && !retried {
 		if _, err := c.tokens.forceRefresh(ctx); err != nil {
 			return err

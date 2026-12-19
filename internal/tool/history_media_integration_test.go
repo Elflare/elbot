@@ -148,12 +148,12 @@ func TestHistoryQueriesShowMediaWithoutDownload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids, err := tools.center.HistoryIDs(ctx, media.HistoryMessage{Platform: row.Platform, ChatType: row.ChatType, ChatID: row.ChatID, ID: row.ID, MessageID: row.PlatformMessageID})
+	cached, err := tools.center.CachedHistoryMedia(ctx, media.HistoryMessage{Platform: row.Platform, ChatType: row.ChatType, ChatID: row.ChatID, ID: row.ID, MessageID: row.PlatformMessageID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	result, _, err := callTool(ctx, search, toolshare.CallRequest{Arguments: json.RawMessage(`{}`)})
-	if err != nil || result.Status != operationresult.Success || resolver.calls != 1 || !strings.Contains(result.Data.Content, "[图片 "+ids[1]+"]") {
+	if err != nil || result.Status != operationresult.Success || resolver.calls != 1 || !strings.Contains(result.Data.Content, "[图片 "+cached[1].MediaID+"]") {
 		t.Fatalf("downloaded history = %#v %v", result, err)
 	}
 }
@@ -174,16 +174,16 @@ func TestGetMediaReturnsCompressedHistoryID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids, err := tools.center.HistoryIDs(ctx, media.HistoryMessage{Platform: row.Platform, ChatType: row.ChatType, ChatID: row.ChatID, ID: row.ID, MessageID: row.PlatformMessageID})
+	cached, err := tools.center.CachedHistoryMedia(ctx, media.HistoryMessage{Platform: row.Platform, ChatType: row.ChatType, ChatID: row.ChatID, ID: row.ID, MessageID: row.PlatformMessageID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored, item, err := mediatest.Read(ctx, tools.mediaCenter, ids[1])
+	stored, item, err := mediatest.Read(ctx, tools.mediaCenter, cached[1].MediaID)
 	if err != nil || stored.Status != operationresult.Success {
 		t.Fatal(err)
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(stored.Data))
-	if err != nil || format != "jpeg" || cfg.Width >= 32 || cfg.Height >= 32 || item.MIMEType != "image/jpeg" || !strings.Contains(first.Data.Content, ids[1]) || len(first.Data.Segments) != 0 {
+	if err != nil || format != "jpeg" || cfg.Width >= 32 || cfg.Height >= 32 || item.MIMEType != "image/jpeg" || !strings.Contains(first.Data.Content, cached[1].MediaID) || len(first.Data.Segments) != 0 {
 		t.Fatalf("compressed result = %#v, media %#v, dimensions %#v, %v", first, item, cfg, err)
 	}
 	again, _, err := callTool(ctx, (tools).ToolDefinition, request)

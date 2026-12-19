@@ -5,6 +5,7 @@ package telegram
 import (
 	"bytes"
 	"context"
+	"elbot/internal/httpx"
 	"elbot/internal/operationresult"
 	"encoding/json"
 	"fmt"
@@ -116,26 +117,14 @@ func (c *apiClient) downloadFile(ctx context.Context, filePath string, maxBytes 
 	var cancel context.CancelFunc
 	ctx, cancel = context.WithTimeout(ctx, c.cfg.apiTimeout())
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.fileURL(filePath), nil)
-	if err != nil {
-		return operationresult.Result[[]byte]{}, err
-	}
-	resp, err := c.http.Do(req)
+	download, err := httpx.Get(ctx, c.http, c.fileURL(filePath), maxBytes)
 	if err != nil {
 		return operationresult.Result[[]byte]{}, redactTelegramError(err, c.token)
 	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
-	if err != nil {
-		return operationresult.Result[[]byte]{}, err
+	if download.Status != operationresult.Success {
+		return operationresult.Result[[]byte]{Status: download.Status, Message: download.Message}, nil
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return operationresult.Result[[]byte]{Status: operationresult.Failed, Message: fmt.Sprintf("telegram file download failed: http %d", resp.StatusCode)}, nil
-	}
-	if int64(len(data)) > maxBytes {
-		return operationresult.Result[[]byte]{Status: operationresult.Rejected, Message: fmt.Sprintf("telegram media exceeds import limit of %d bytes", maxBytes)}, nil
-	}
-	return operationresult.Result[[]byte]{Status: operationresult.Success, Data: data}, nil
+	return operationresult.Result[[]byte]{Status: operationresult.Success, Data: download.Data.Body}, nil
 }
 
 func (c *apiClient) sendPhoto(ctx context.Context, chatID int64, source mediaSource) (sentMessage, error) {
@@ -190,15 +179,11 @@ func postTelegram[T any](c *apiClient, ctx context.Context, method string, body 
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	resp, err := c.http.Do(req)
+	resp, err := httpx.Do(c.http, req, 0)
 	if err != nil {
 		return zero, redactTelegramError(err, c.token)
 	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return zero, err
-	}
+	data := resp.Body
 	return decodeTelegramResponse[T](method, resp.StatusCode, data)
 }
 

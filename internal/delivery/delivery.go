@@ -50,11 +50,12 @@ func (t Target) Empty() bool {
 }
 
 type Source struct {
-	URL      string
-	Path     string
-	MediaID  string `json:"media,omitempty"`
-	MIMEType string
-	Data     []byte
+	OriginURL string `json:"-"` // 已下载字节的原始来源，仅供归档，不参与发送或再次请求。
+	URL       string
+	Path      string
+	MediaID   string `json:"media,omitempty"`
+	MIMEType  string
+	Data      []byte
 }
 
 // IsHTTPMediaSource reports whether value is an HTTP(S) media source.

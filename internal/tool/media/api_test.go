@@ -133,8 +133,8 @@ func TestMediaAPIHistoryBatchPreservesOrderAndErrors(t *testing.T) {
 	if results[1].Err != nil || results[1].Media.Status != operationresult.InvalidArguments {
 		t.Fatalf("item error=%+v", results[1])
 	}
-	ids, err := runtime.HistoryIDs(t.Context(), row)
-	if err != nil || ids[1] != record.Data.ID {
-		t.Fatalf("ids=%v err=%v", ids, err)
+	cached, err := runtime.CachedHistoryMedia(t.Context(), row)
+	if err != nil || cached[1].MediaID != record.Data.ID {
+		t.Fatalf("cached=%v err=%v", cached, err)
 	}
 }

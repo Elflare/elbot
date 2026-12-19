@@ -65,6 +65,13 @@ type HistoryMessage struct {
 	Media     []PlatformMedia      // 有序媒体位置，下标加一为媒体序号。
 }
 
+// HistoryMedia 是历史位置上当前可用的媒体，不含下载凭据。
+type HistoryMedia struct {
+	MediaID string // 已归档的媒体标识。
+	Kind    string // 媒体种类。
+	Output  bool   // 是否命中发送输出缓存。
+}
+
 // HistoryMediaRequest 选取一条历史消息中的一个媒体位置。
 type HistoryMediaRequest struct {
 	Message HistoryMessage // 目标历史消息及媒体来源。

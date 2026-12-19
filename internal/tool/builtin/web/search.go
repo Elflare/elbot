@@ -6,9 +6,9 @@ import toolshare "elbot/internal/tool/share"
 import (
 	"bytes"
 	"context"
+	"elbot/internal/httpx"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -131,21 +131,16 @@ func (t WebSearchTool) PrepareCall(ctx context.Context, req toolshare.CallReques
 		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
 		httpReq.Header.Set("Content-Type", "application/json")
 
-		resp, err := t.client.Do(httpReq)
+		resp, err := httpx.Do(t.client, httpReq, 0)
 		if err != nil {
 			return operationresult.Result[*toolshare.Result]{}, logContent, fmt.Errorf("Tavily request: %w", err)
 		}
-		defer resp.Body.Close()
-		respBody, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return operationresult.Result[*toolshare.Result]{}, logContent, fmt.Errorf("read Tavily response: %w", err)
-		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			message := fmt.Sprintf("Tavily HTTP %d: %s", resp.StatusCode, truncateHTTPBody(respBody))
+			message := fmt.Sprintf("Tavily HTTP %d: %s", resp.StatusCode, truncateHTTPBody(resp.Body))
 			return operationresult.Result[*toolshare.Result]{Status: operationresult.Failed, Message: message}, fmt.Sprintf("%s http_status=%d", logContent, resp.StatusCode), nil
 		}
 		var data tavilyResponse
-		if err := json.Unmarshal(respBody, &data); err != nil {
+		if err := json.Unmarshal(resp.Body, &data); err != nil {
 			return operationresult.Result[*toolshare.Result]{}, logContent, fmt.Errorf("parse Tavily response: %w", err)
 		}
 		result := &toolshare.Result{Content: formatTavilyContent(data)}

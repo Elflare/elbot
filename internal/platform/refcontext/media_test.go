@@ -43,6 +43,7 @@ func TestReferenceMediaOutputHistoryAndFallbackPriority(t *testing.T) {
 	}
 	calls := 0
 	deps := newRefTestOptions(store, history)
+	deps.CachedHistoryMedia = center.CachedHistoryMedia
 	opts := share.ReferenceOptions{Platform: "telegram", ChatType: "group", ChatID: "9", Text: "看看", Fetch: func(context.Context) (share.ReferencedMessage, bool, error) {
 		calls++
 		return share.ReferencedMessage{Segments: raw}, true, nil
@@ -169,7 +170,9 @@ func TestReferenceHistoryRestoresStableMediaAssociations(t *testing.T) {
 	}
 
 	fetchCalls := 0
-	got, err := newRefTestOptions(store, history).Apply(ctx, share.ReferenceOptions{Platform: row.Platform, ChatID: row.ChatID, ReplyID: row.PlatformMessageID, Text: "看看", Fetch: func(context.Context) (share.ReferencedMessage, bool, error) {
+	deps := newRefTestOptions(store, history)
+	deps.CachedHistoryMedia = center.CachedHistoryMedia
+	got, err := deps.Apply(ctx, share.ReferenceOptions{Platform: row.Platform, ChatID: row.ChatID, ReplyID: row.PlatformMessageID, Text: "看看", Fetch: func(context.Context) (share.ReferencedMessage, bool, error) {
 		fetchCalls++
 		return share.ReferencedMessage{}, false, nil
 	}, ChatType: row.ChatType,

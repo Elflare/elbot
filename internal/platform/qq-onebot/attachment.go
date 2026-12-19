@@ -5,9 +5,11 @@ package qqonebot
 
 import (
 	"context"
+	"elbot/internal/events"
 	"elbot/internal/operationresult"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -17,21 +19,21 @@ import (
 	"elbot/internal/platform/share"
 )
 
-// refreshImageURL 仅为 QQ NT 已过期的图片地址换取临时凭据；返回原地址表示不重试。
-func (a *Adapter) refreshImageURL(ctx context.Context, rawURL string, failure []byte) (string, error) {
+// refreshImageURL 仅为 QQ NT 已过期的图片地址换取临时凭据；空字符串表示不重试。
+func (a *Adapter) refreshImageURL(ctx context.Context, rawURL string, failure []byte) string {
 	var reply struct {
 		RetCode int `json:"retcode"`
 	}
 	if json.Unmarshal(failure, &reply) != nil || reply.RetCode != -5503007 {
-		return rawURL, nil
+		return ""
 	}
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme != "https" || u.Host != "multimedia.nt.qq.com.cn" || u.User != nil || u.Path != "/download" {
-		return rawURL, nil
+		return ""
 	}
 	query := u.Query()
 	if query.Get("fileid") == "" || query.Get("rkey") == "" {
-		return rawURL, nil
+		return ""
 	}
 	var keyType int
 	switch query.Get("appid") {
@@ -40,28 +42,30 @@ func (a *Adapter) refreshImageURL(ctx context.Context, rawURL string, failure []
 	case "1407": // 群图片
 		keyType = 20
 	default:
-		return rawURL, nil
+		return ""
 	}
 	resp, err := a.transport.Call(ctx, "get_rkey", map[string]any{})
 	if err != nil {
-		return "", err
+		return "" // Transport 已记录调用失败，保留原始下载结果。
 	}
 	var keys []struct {
 		Type int    `json:"type"`
 		RKey string `json:"rkey"`
 	}
 	if err := json.Unmarshal(resp.Data, &keys); err != nil {
-		return "", err
+		events.Log(ctx, events.LogRecord{Category: events.LogCategoryLog, Level: slog.LevelWarn, Module: a.Name(),
+			EventName: "onebot_rkey_decode_failed", Content: fmt.Sprintf("decode get_rkey response: %v", err), ResultStatus: events.ResultFailed})
+		return ""
 	}
 	for _, key := range keys {
 		value := strings.TrimPrefix(key.RKey, "&rkey=")
 		if key.Type == keyType && value != "" && value != query.Get("rkey") {
 			query.Set("rkey", value)
 			u.RawQuery = query.Encode()
-			return u.String(), nil
+			return u.String()
 		}
 	}
-	return rawURL, nil
+	return ""
 }
 
 func (a *Adapter) downloadMedia(ctx context.Context, rawURL string, kind share.MessageSegmentType, maxBytes int64) (operationresult.Result[delivery.Source], error) {
@@ -69,9 +73,8 @@ func (a *Adapter) downloadMedia(ctx context.Context, rawURL string, kind share.M
 	if err != nil || kind != share.SegmentImage || download.HTTPStatus != http.StatusBadRequest {
 		return download.Result, err
 	}
-	refreshed, err := a.refreshImageURL(ctx, rawURL, download.ErrorBody)
-	if err != nil || refreshed == rawURL {
-		// 不支持 get_rkey 时保留原始下载失败；上游取消则停止处理。
+	refreshed := a.refreshImageURL(ctx, rawURL, download.ErrorBody)
+	if refreshed == "" {
 		return download.Result, ctx.Err()
 	}
 	retry, err := share.DownloadMedia(ctx, refreshed, maxBytes)
@@ -79,9 +82,6 @@ func (a *Adapter) downloadMedia(ctx context.Context, rawURL string, kind share.M
 }
 
 func (a *Adapter) ResolveMedia(ctx context.Context, segment share.MessageSegment, maxBytes int64) (operationresult.Result[delivery.Source], error) {
-	if segment.Size > maxBytes {
-		return operationresult.Result[delivery.Source]{Status: operationresult.Rejected, Message: fmt.Sprintf("onebot media exceeds import limit of %d bytes", maxBytes)}, nil
-	}
 	if delivery.IsHTTPMediaSource(segment.URL) {
 		return a.downloadMedia(ctx, segment.URL, segment.Type, maxBytes)
 	}

@@ -45,14 +45,14 @@ func TestInboundMediaAssociatesHistoryPositions(t *testing.T) {
 	}
 	resolved, _ := agentshare.MessageContextFrom(prepared)
 	historyMessage := media.HistoryMessage{ID: row.ID, Platform: "p", ChatID: "s", MessageID: "1", Media: []media.PlatformMedia{segments[0].Media, segments[2].Media}}
-	ids, err := center.HistoryIDs(ctx, historyMessage)
-	if err != nil || len(ids) != 1 || ids[2] != resolved.Segments[2].Media.MediaID {
-		t.Fatalf("position association = %#v %v", ids, err)
+	cached, err := center.CachedHistoryMedia(ctx, historyMessage)
+	if err != nil || len(cached) != 1 || cached[2].MediaID != resolved.Segments[2].Media.MediaID {
+		t.Fatalf("position association = %#v %v", cached, err)
 	}
 	items, err := center.GetHistoryMediaBatch(ctx, []media.HistoryMediaRequest{{Message: historyMessage, Index: 2}}, func(ctx context.Context, _ string, source media.PlatformMedia, limit int64) (operationresult.Result[delivery.Source], error) {
 		return resolver.ResolveMedia(ctx, source, limit)
 	}, media.HistoryFetchOptions{MaxFetchAttempts: 1})
-	if err != nil || len(items) != 1 || items[0].Err != nil || items[0].Media.Status != operationresult.Success || items[0].Media.Data.ID != ids[2] || resolver.calls != 1 {
+	if err != nil || len(items) != 1 || items[0].Err != nil || items[0].Media.Status != operationresult.Success || items[0].Media.Data.ID != cached[2].MediaID || resolver.calls != 1 {
 		t.Fatalf("reimport = %#v %v calls %d", items, err, resolver.calls)
 	}
 	original, err := history.GetByPlatformMessage(ctx, "p", "", "s", "1")

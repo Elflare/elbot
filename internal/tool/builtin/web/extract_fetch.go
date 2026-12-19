@@ -4,9 +4,9 @@ package web
 import (
 	"bytes"
 	"context"
+	"elbot/internal/httpx"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -68,23 +68,18 @@ func (t *WebExtractTool) fetchJina(ctx context.Context, apiKey, targetURL, selec
 	httpReq.Header.Set("X-With-Images-Summary", "true")
 	httpReq.Header.Set("X-With-Links-Summary", "true")
 
-	resp, err := t.httpClient(proxy).Do(httpReq)
+	resp, err := httpx.Do(t.httpClient(proxy), httpReq, 0)
 	if err != nil {
 		return operationresult.Result[cachedExtract]{}, fmt.Errorf("Jina request: %w", err)
 	}
-	defer resp.Body.Close()
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return operationresult.Result[cachedExtract]{}, fmt.Errorf("read Jina response: %w", err)
-	}
 	if resp.StatusCode == http.StatusPaymentRequired {
-		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("Jina 账户余额不足，请告知用户需要充值；如需继续提取，可设置 method=direct 改用直接抓取，或 method=markdownnew 使用 markdown.new。Jina HTTP %d: %s", resp.StatusCode, truncateHTTPBody(respBody))}, nil
+		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("Jina 账户余额不足，请告知用户需要充值；如需继续提取，可设置 method=direct 改用直接抓取，或 method=markdownnew 使用 markdown.new。Jina HTTP %d: %s", resp.StatusCode, truncateHTTPBody(resp.Body))}, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("Jina HTTP %d: %s", resp.StatusCode, truncateHTTPBody(respBody))}, nil
+		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("Jina HTTP %d: %s", resp.StatusCode, truncateHTTPBody(resp.Body))}, nil
 	}
 	var data jinaResponse
-	if err := json.Unmarshal(respBody, &data); err != nil {
+	if err := json.Unmarshal(resp.Body, &data); err != nil {
 		return operationresult.Result[cachedExtract]{}, fmt.Errorf("parse Jina response: %w", err)
 	}
 	return operationresult.Result[cachedExtract]{Status: operationresult.Success, Data: normalizeJinaResponse(data, targetURL)}, nil
@@ -119,19 +114,14 @@ func (t *WebExtractTool) fetchDirect(ctx context.Context, targetURL string, prox
 		return operationresult.Result[cachedExtract]{Status: operationresult.InvalidArguments, Message: fmt.Sprintf("invalid url: %s", targetURL)}, nil
 	}
 	httpReq.Header.Set("User-Agent", "ElBot-WebExtract/1.0")
-	resp, err := t.httpClient(proxy).Do(httpReq)
+	resp, err := httpx.Do(t.httpClient(proxy), httpReq, 0)
 	if err != nil {
 		return operationresult.Result[cachedExtract]{}, fmt.Errorf("direct extract request: %w", err)
 	}
-	defer resp.Body.Close()
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return operationresult.Result[cachedExtract]{}, fmt.Errorf("read direct extract response: %w", err)
-	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("direct extract HTTP %d: %s", resp.StatusCode, truncateHTTPBody(respBody))}, nil
+		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("direct extract HTTP %d: %s", resp.StatusCode, truncateHTTPBody(resp.Body))}, nil
 	}
-	title, content := extractSimpleHTMLText(string(respBody), resp.Request.URL)
+	title, content := extractSimpleHTMLText(string(resp.Body), resp.URL)
 	return operationresult.Result[cachedExtract]{Status: operationresult.Success, Data: cachedExtract{url: targetURL, title: title, source: "direct", content: content}}, nil
 }
 
@@ -145,24 +135,19 @@ func (t *WebExtractTool) fetchMarkdownNew(ctx context.Context, targetURL string,
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("User-Agent", "ElBot-WebExtract/1.0")
 	httpReq.Header.Set("Accept", "application/json")
-	resp, err := t.httpClient(proxy).Do(httpReq)
+	resp, err := httpx.Do(t.httpClient(proxy), httpReq, 0)
 	if err != nil {
 		return operationresult.Result[cachedExtract]{}, fmt.Errorf("markdown.new request: %w", err)
 	}
-	defer resp.Body.Close()
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return operationresult.Result[cachedExtract]{}, fmt.Errorf("read markdown.new response: %w", err)
-	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("markdown.new HTTP %d: %s", resp.StatusCode, truncateHTTPBody(respBody))}, nil
+		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("markdown.new HTTP %d: %s", resp.StatusCode, truncateHTTPBody(resp.Body))}, nil
 	}
 	var data markdownNewResponse
-	if err := json.Unmarshal(respBody, &data); err != nil {
+	if err := json.Unmarshal(resp.Body, &data); err != nil {
 		return operationresult.Result[cachedExtract]{}, fmt.Errorf("parse markdown.new response: %w", err)
 	}
 	if !data.Success {
-		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("markdown.new extraction failed: %s", truncateHTTPBody(respBody))}, nil
+		return operationresult.Result[cachedExtract]{Status: operationresult.Failed, Message: fmt.Sprintf("markdown.new extraction failed: %s", truncateHTTPBody(resp.Body))}, nil
 	}
 	if data.URL == "" {
 		data.URL = targetURL

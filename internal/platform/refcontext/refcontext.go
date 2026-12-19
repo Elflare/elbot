@@ -7,10 +7,10 @@ import (
 	"context"
 	"elbot/internal/contextinfo"
 	"elbot/internal/llm"
+	"elbot/internal/media"
 	"errors"
 	"slices"
 	"strings"
-	"time"
 
 	"elbot/internal/command"
 	"elbot/internal/platform/share"
@@ -21,10 +21,8 @@ type Options struct {
 	ParseCommand          func(string) command.Parsed                                                                   // 根部绑定配置前缀的命令解析能力。
 	FindByPlatformMessage func(context.Context, string, contextinfo.ChatType, string, string) (*storage.Message, error) // 平台消息对应的会话消息。
 	PlatformMessageIDs    func(context.Context, string, contextinfo.ChatType, string, string) ([]string, error)
-	ResolveContinuation   func(context.Context, share.ReferenceOptions, storage.Message) (string, string, error)                        // 根部接入 Agent 的续接判定。
-	FindHistory           func(context.Context, string, contextinfo.ChatType, string, string) ([]storage.HistoryMedia, error)           // 历史消息的媒体关联。
-	GetMedia              func(context.Context, string) (*storage.Media, error)                                                         // 关联媒体的有效状态。
-	FindOutputs           func(context.Context, string, contextinfo.ChatType, string, string, time.Time) ([]storage.MediaOutput, error) // 尚未过期的发送媒体。
+	ResolveContinuation   func(context.Context, share.ReferenceOptions, storage.Message) (string, string, error) // 根部接入 Agent 的续接判定。
+	CachedHistoryMedia    func(context.Context, media.HistoryMessage) (map[int]media.HistoryMedia, error)        // 只查询可用缓存，不下载。
 	// ChatHistory 只用于按平台消息身份恢复引用事实。
 	ChatHistory interface {
 		GetByPlatformMessage(context.Context, string, contextinfo.ChatType, string, string) (*storage.ChatMessage, error)
@@ -187,66 +185,51 @@ func preferEventMediaURLs(history, event []*share.MessageSegment) {
 	}
 }
 
-func restoreHistoryMedia(ctx context.Context, deps Options, row storage.ChatMessage, media []*share.MessageSegment) error {
-	if len(media) == 0 {
-		return nil
-	}
-	associations, err := deps.FindHistory(ctx, row.Platform, row.ChatType, row.ChatID, row.PlatformMessageID)
-	if err != nil {
-		return err
-	}
-	byIndex := make(map[int]storage.HistoryMedia, len(associations))
-	for _, association := range associations {
-		if association.HistoryID == row.ID {
-			byIndex[association.MediaIndex] = association
-		}
-	}
-	for i, segment := range media {
-		association, ok := byIndex[i+1]
-		if !ok || association.Kind != string(segment.Type) {
-			continue
-		}
-		item, err := deps.GetMedia(ctx, association.MediaID)
-		if errors.Is(err, storage.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if item.Deleting {
-			continue
-		}
-		segment.MediaID = association.MediaID
-	}
-	return nil
-}
-
 func referenceSource(ctx context.Context, deps Options, opts share.ReferenceOptions, replyID string, row *storage.ChatMessage) (share.ReferencedMessage, bool, error) {
-	outputs, err := deps.FindOutputs(ctx, opts.Platform, opts.ChatType, opts.ChatID, replyID, time.Now())
+	key := media.HistoryMessage{Platform: opts.Platform, ChatType: opts.ChatType, ChatID: opts.ChatID, MessageID: replyID}
+	var segments []share.MessageSegment
+	var attachments []*share.MessageSegment
+	if row != nil {
+		segments = historySegments(*row)
+		attachments = mediaSegments(segments)
+		if len(attachments) > 0 {
+			key.ID = row.ID
+		}
+	}
+	cached, err := deps.CachedHistoryMedia(ctx, key)
 	if err != nil {
 		return share.ReferencedMessage{}, false, err
 	}
+	// 输出回执不依赖历史行；序号可能因媒体失效而不连续。
+	var outputs []int
+	for index, item := range cached {
+		if item.Output {
+			outputs = append(outputs, index)
+		}
+	}
 	if len(outputs) > 0 {
-		ref := share.ReferencedMessage{IsAssistant: true}
-		for _, output := range outputs {
+		slices.Sort(outputs)
+		ref := share.ReferencedMessage{IsAssistant: true, Segments: make([]share.MessageSegment, 0, len(outputs))}
+		for _, index := range outputs {
+			item := cached[index]
 			kind := share.SegmentFile
-			if output.Kind == "image" {
+			if item.Kind == "image" {
 				kind = share.SegmentImage
 			}
-			ref.Segments = append(ref.Segments, share.MessageSegment{Type: kind, MediaID: output.MediaID})
+			ref.Segments = append(ref.Segments, share.MessageSegment{Type: kind, MediaID: item.MediaID})
 		}
 		return ref, true, nil
 	}
-	if row != nil {
-		segments := historySegments(*row)
-		media := mediaSegments(segments)
-		if err := restoreHistoryMedia(ctx, deps, *row, media); err != nil {
-			return share.ReferencedMessage{}, false, err
+	if row != nil && (len(segments) > 0 || strings.TrimSpace(row.Text) != "") {
+		for i, segment := range attachments {
+			if item, ok := cached[i+1]; ok && item.Kind == string(segment.Type) {
+				segment.MediaID = item.MediaID
+			}
 		}
-		preferEventMediaURLs(media, mediaSegments(opts.EventQuote.Segments))
-		if len(segments) > 0 || strings.TrimSpace(row.Text) != "" {
-			return share.ReferencedMessage{Text: row.Text, Segments: segments}, true, nil
+		if len(attachments) > 0 && slices.ContainsFunc(opts.EventQuote.Segments, func(s share.MessageSegment) bool { return s.URL != "" }) {
+			preferEventMediaURLs(attachments, mediaSegments(opts.EventQuote.Segments))
 		}
+		return share.ReferencedMessage{Text: row.Text, Segments: segments}, true, nil
 	}
 	if opts.Fetch != nil {
 		return opts.Fetch(ctx)

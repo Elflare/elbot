@@ -40,10 +40,8 @@ func (m *Supervisor) wire(cfg *config.Config, deps SupervisorDeps, entries []reg
 		ResolveContinuation: func(ctx context.Context, opts share.ReferenceOptions, message storage.Message) (string, string, error) {
 			return m.agent.ResolveReference(ctx, session.Scope{Owner: opts.Owner, Platform: opts.Platform, ChatType: opts.ChatType, ChatID: opts.ChatID}, message)
 		},
-		FindHistory: deps.Store.FindHistory,
-		GetMedia:    deps.Store.GetMedia,
-		FindOutputs: deps.Store.FindOutputs,
-		ChatHistory: deps.Store,
+		CachedHistoryMedia: deps.Media.CachedHistoryMedia,
+		ChatHistory:        deps.Store,
 	}
 	for _, entry := range m.registered {
 		common := share.CommonConfig{

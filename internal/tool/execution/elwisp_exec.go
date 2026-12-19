@@ -4,9 +4,9 @@ package execution
 import (
 	"bytes"
 	"context"
+	"elbot/internal/httpx"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -60,15 +60,11 @@ func prepareELwispTool(call llm.ToolCallRequest, resolved resolvedTool) (operati
 func executeELwispTool(ctx context.Context, req *http.Request, timeout time.Duration) (operationresult.Result[*toolshare.Result], string, error) {
 	toolCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	resp, err := http.DefaultClient.Do(req.Clone(toolCtx))
+	resp, err := httpx.Do(http.DefaultClient, req.Clone(toolCtx), 1<<20)
 	if err != nil {
 		return operationresult.Result[*toolshare.Result]{}, "", err
 	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return operationresult.Result[*toolshare.Result]{}, "", err
-	}
+	body := resp.Body
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		message := fmt.Sprintf("ELwisp tool HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 		return operationresult.Result[*toolshare.Result]{Status: operationresult.Failed, Message: message}, "", nil

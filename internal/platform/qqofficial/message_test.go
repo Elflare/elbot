@@ -9,6 +9,7 @@ import (
 	"elbot/internal/command"
 	"elbot/internal/config"
 	globalevents "elbot/internal/events"
+	"elbot/internal/media"
 	"elbot/internal/signal"
 	"elbot/internal/testutil"
 	"encoding/json"
@@ -158,12 +159,7 @@ func TestGroupReplyHistoryAndWakeupIdentity(t *testing.T) {
 		FindByPlatformMessage: func(context.Context, string, contextinfo.ChatType, string, string) (*storage.Message, error) {
 			return nil, storage.ErrNotFound
 		},
-		FindHistory: func(context.Context, string, contextinfo.ChatType, string, string) ([]storage.HistoryMedia, error) {
-			return nil, nil
-		},
-		FindOutputs: func(context.Context, string, contextinfo.ChatType, string, string, time.Time) ([]storage.MediaOutput, error) {
-			return nil, nil
-		},
+		CachedHistoryMedia: func(context.Context, media.HistoryMessage) (map[int]media.HistoryMedia, error) { return nil, nil },
 	}.Apply
 	h := &captureHandler{}
 	boundary := quoteWakeupBoundary{}

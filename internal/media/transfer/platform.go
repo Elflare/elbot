@@ -1,6 +1,7 @@
 package transfer
 
 import (
+	"cmp"
 	"context"
 	"elbot/internal/contextinfo"
 	"elbot/internal/events"
@@ -100,6 +101,8 @@ func (m *Manager) ImportSource(ctx context.Context, source delivery.Source, inpu
 	case source.Path != "":
 		return m.objects.ImportFile(ctx, source.Path, input, limits)
 	case source.Data != nil:
+		input.Source.URL = cmp.Or(input.Source.URL, source.OriginURL)
+		input.Name = cmp.Or(input.Name, input.Source.URL)
 		return m.objects.ImportBytes(ctx, source.Data, input, limits)
 	default:
 		return operationresult.Result[share.MediaInfo]{Status: operationresult.Unavailable, Message: "platform media source unavailable"}, nil

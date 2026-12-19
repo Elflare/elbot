@@ -35,7 +35,7 @@ type mediaCenter interface {
 	Hold(context.Context, string) (operationresult.Result[*media.HeldMedia], error)
 	AddReference(context.Context, media.Reference) error
 	Workspace(string) (string, media.UsageID, error)
-	HistoryIDs(context.Context, media.HistoryMessage) (map[int]string, error)
+	CachedHistoryMedia(context.Context, media.HistoryMessage) (map[int]media.HistoryMedia, error)
 	GetHistoryMediaBatch(context.Context, []media.HistoryMediaRequest, func(context.Context, string, media.PlatformMedia, int64) (operationresult.Result[delivery.Source], error), media.HistoryFetchOptions) ([]media.HistoryMediaResult, error)
 }
 
@@ -61,8 +61,8 @@ func (r *MediaRuntime) ImportFile(ctx context.Context, path string, input share.
 	return mediaInfoResult(r.center.ImportFile(ctx, path, mediaInput(input), media.ImportLimits{}))
 }
 
-func (r *MediaRuntime) HistoryIDs(ctx context.Context, row media.HistoryMessage) (map[int]string, error) {
-	return r.center.HistoryIDs(ctx, row)
+func (r *MediaRuntime) CachedHistoryMedia(ctx context.Context, row media.HistoryMessage) (map[int]media.HistoryMedia, error) {
+	return r.center.CachedHistoryMedia(ctx, row)
 }
 
 func (r *MediaRuntime) GetHistoryMediaBatch(ctx context.Context, requests []media.HistoryMediaRequest, resolver func(context.Context, string, media.PlatformMedia, int64) (operationresult.Result[delivery.Source], error), opts media.HistoryFetchOptions) ([]share.HistoryMediaResult, error) {

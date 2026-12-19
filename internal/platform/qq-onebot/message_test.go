@@ -4,7 +4,9 @@ package qqonebot
 
 import (
 	"context"
+	"elbot/internal/media"
 	"elbot/internal/testutil"
+	"elbot/internal/testutil/mediatest"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -676,7 +678,9 @@ func newTestAdapter(t *testing.T, cfg Config, store *storage.Supervisor, history
 		history = db
 	}
 	parseCommand := func(text string) command.Parsed { return command.Parse(text, []string{"/"}) }
-	refs := refcontext.Options{ParseCommand: parseCommand, ChatHistory: history, FindByPlatformMessage: store.FindByPlatformMessage, PlatformMessageIDs: store.PlatformMessageIDs, FindOutputs: store.FindOutputs, FindHistory: store.FindHistory, GetMedia: store.GetMedia}
+	center := mediatest.New(t, media.MediaCenterDeps{Store: store}, t.TempDir())
+	refs := refcontext.Options{ParseCommand: parseCommand, ChatHistory: history, FindByPlatformMessage: store.FindByPlatformMessage,
+		PlatformMessageIDs: store.PlatformMessageIDs, CachedHistoryMedia: center.CachedHistoryMedia}
 	adapter, err := NewFromPlatformConfig(map[string]any{
 		"enabled": cfg.Enabled, "ws_url": cfg.URL, "access_token": cfg.AccessToken, "access_token_env": cfg.AccessTokenEnv,
 		"reconnect_interval_seconds": cfg.ReconnectIntervalSeconds, "api_timeout_seconds": cfg.APITimeoutSeconds,

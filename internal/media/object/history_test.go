@@ -46,16 +46,16 @@ func TestHistoryMergesMatchingAssociationsAndOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 3 || !entries[1].Associated || entries[1].Kind != "image" || entries[2].Associated || entries[2].Kind != "" || entries[2].Media.ID != second.ID || entries[3].Media.ID != first.ID {
+	if len(entries) != 3 || !entries[1].Associated || entries[1].Kind != "image" || entries[2].Associated || !entries[2].Output || entries[2].Kind != "file" || entries[2].Media.ID != second.ID || entries[3].Media.ID != first.ID {
 		t.Fatalf("entries = %#v", entries)
 	}
 	if gets[first.ID] != 1 || gets[second.ID] != 1 {
 		t.Fatalf("duplicate metadata queries = %v", gets)
 	}
 	key.ID = "replaced-history"
-	ids, err := m.HistoryIDs(t.Context(), key)
-	if err != nil || len(ids) != 2 || ids[1] != first.ID || ids[2] != second.ID {
-		t.Fatalf("history identity mismatch = %v %v", ids, err)
+	entries, err = m.LoadHistoryMedia(t.Context(), key)
+	if err != nil || len(entries) != 2 || entries[1].Media.ID != first.ID || entries[2].Media.ID != second.ID {
+		t.Fatalf("history identity mismatch = %v %v", entries, err)
 	}
 }
 

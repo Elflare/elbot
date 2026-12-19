@@ -5,7 +5,6 @@ package platform
 import (
 	"context"
 	"elbot/internal/contextinfo"
-	"time"
 
 	"elbot/internal/agent"
 	"elbot/internal/command"
@@ -43,9 +42,6 @@ type AgentCapabilities interface {
 type Store interface {
 	FindByPlatformMessage(ctx context.Context, platform string, conversationKind contextinfo.ChatType, scopeID string, platformMessageID string) (*storage.Message, error)
 	PlatformMessageIDs(context.Context, string, contextinfo.ChatType, string, string) ([]string, error)
-	FindHistory(ctx context.Context, platform string, conversationKind contextinfo.ChatType, scopeID string, messageID string) ([]storage.HistoryMedia, error)
-	GetMedia(ctx context.Context, id string) (*storage.Media, error)
-	FindOutputs(ctx context.Context, platform string, conversationKind contextinfo.ChatType, scopeID string, messageID string, now time.Time) ([]storage.MediaOutput, error)
 	SaveOutput(ctx context.Context, output storage.MediaOutput) error
 	AppendChatMessage(context.Context, *storage.ChatMessage) error
 	MapPlatformMessageAlias(context.Context, storage.PlatformMessageAlias) error

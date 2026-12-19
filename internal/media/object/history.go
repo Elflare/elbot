@@ -10,19 +10,6 @@ import (
 	"elbot/internal/storage"
 )
 
-// HistoryIDs 合并有效历史关联和输出缓存，只返回序号与媒体标识。
-func (m *Manager) HistoryIDs(ctx context.Context, key share.HistoryKey) (map[int]string, error) {
-	entries, err := m.LoadHistoryMedia(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	ids := make(map[int]string, len(entries))
-	for index, entry := range entries {
-		ids[index] = entry.Media.ID
-	}
-	return ids, nil
-}
-
 // LoadHistoryMedia 按媒体 ID 去重读取，合并关联与有效输出缓存。
 // 只返回通用信息和匹配关联状态；删除中记录不会成为可用缓存。
 func (m *Manager) LoadHistoryMedia(ctx context.Context, key share.HistoryKey) (map[int]share.HistoryEntry, error) {
@@ -46,20 +33,23 @@ func (m *Manager) LoadHistoryMedia(ctx context.Context, key share.HistoryKey) (m
 		mediaByID[id] = item.Data
 		return item.Data, nil
 	}
-	associations, err := m.media.FindHistory(ctx, key.Platform, key.ChatType, key.ChatID, key.MessageID)
-	if err != nil {
-		return nil, err
-	}
-	for _, association := range associations {
-		if association.HistoryID != key.ID {
-			continue
-		}
-		item, err := lookup(association.MediaID)
+	// 没有历史媒体位置时仍可能有可用的发送回执。
+	if key.ID != "" {
+		associations, err := m.media.FindHistory(ctx, key.Platform, key.ChatType, key.ChatID, key.MessageID)
 		if err != nil {
 			return nil, err
 		}
-		if item.ID != "" {
-			entries[association.MediaIndex] = share.HistoryEntry{Media: item, Associated: true, Kind: association.Kind}
+		for _, association := range associations {
+			if association.HistoryID != key.ID {
+				continue
+			}
+			item, err := lookup(association.MediaID)
+			if err != nil {
+				return nil, err
+			}
+			if item.ID != "" {
+				entries[association.MediaIndex] = share.HistoryEntry{Media: item, Associated: true, Kind: association.Kind}
+			}
 		}
 	}
 	outputs, err := m.media.FindOutputs(ctx, key.Platform, key.ChatType, key.ChatID, key.MessageID, m.options.Now())
@@ -76,11 +66,10 @@ func (m *Manager) LoadHistoryMedia(ctx context.Context, key share.HistoryKey) (m
 		}
 		index := output.SegmentIndex + 1
 		entry := entries[index]
-		if entry.Media.ID != item.ID {
-			entry = share.HistoryEntry{}
+		entries[index] = share.HistoryEntry{
+			Media: item, Kind: output.Kind, Output: true,
+			Associated: entry.Associated && entry.Media.ID == item.ID && entry.Kind == output.Kind,
 		}
-		entry.Media = item
-		entries[index] = entry
 	}
 	return entries, nil
 }
