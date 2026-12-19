@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- Fixed media expiration bug for Official QQ and OneBot
 - Fixed `shell` exit bug
 - Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.
 

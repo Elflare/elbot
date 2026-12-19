@@ -8,14 +8,6 @@
       "translation": "### Added\n\n- Added `api_mode = \"gemini\"`, supporting the Gemini `GenerateContent` API.\n\n",
       "updated_at": 1797404617
     },
-    "CHANGELOG.md:section:a21e0f4f2aad3eda604d1e279c2c61bc486452adb6f8582f6ca1d75cd75fc411": {
-      "kind": "section",
-      "source": "### Fixed\n\n- 修复 `shell` 退出bug\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n",
-      "source_file": "CHANGELOG.md",
-      "source_hash": "c863200d7937eca006bdc8bef2a70a1393f0dd52fb3b9e85b6f0a625ac0477e5",
-      "translation": "### Fixed\n\n- Fixed `shell` exit bug\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.\n\n",
-      "updated_at": 1797596218
-    },
     "CHANGELOG.md:section:a751a3c9584adfe4402981c5d1baf64171fef04985503c641f036bfb41877b3d": {
       "kind": "section",
       "source": "## 历史 change log 看 release\n",
@@ -31,11 +23,19 @@
       "source_hash": "9faaa257b02291bdcf8b938cd5485829ddaec443f809928a69a434e7eb97dfb3",
       "translation": "### Changed\n\n- Elnis tokens no longer have categories and now support multiple tokens.\n- Updated file reference input.\n- `/usage` will skip missing or invalid usage.\n- `app.toml` is no longer compatible with old Elnis configurations.\n\n",
       "updated_at": 1797410184
+    },
+    "CHANGELOG.md:section:c81f24ec101fd260701bc21534b5c556f73648cb510f916339e41fad361974c2": {
+      "kind": "section",
+      "source": "### Fixed\n\n- 修复 QQ官方和OneBot 媒体过期bug\n- 修复 `shell` 退出bug\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n",
+      "source_file": "CHANGELOG.md",
+      "source_hash": "8a7dbbdd649fcb519af2f05fed506d5f3c4a731769d30288eca6ac69e4d59448",
+      "translation": "### Fixed\n\n- Fixed media expiration bug for Official QQ and OneBot\n- Fixed `shell` exit bug\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and refused to be sent.\n\n",
+      "updated_at": 1797644200
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "39df174e832138147c382e548e1ea475148e3a2b85d8adfedd73043aca9f0c2d",
+  "source_hash": "dad026216a54c48e55692269aac0d86e98a04dca07b6ab737bed04434dd69d41",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1797596218,
+  "updated_at": 1797644200,
   "version": 3
 }
