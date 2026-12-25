@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"elbot/internal/contextinfo"
@@ -40,9 +41,11 @@ func TestDraftFiles(t *testing.T) {
 		t.Fatalf("listing created draft directory: %v", err)
 	}
 	path := filepath.Join(root, "A", "notes.md")
-	if got := content("A", `{"name":"notes.md","content":"one\n"}`); got != path {
-		t.Fatalf("create returned %q", got)
+	created := content("A", `{"name":"notes.md","content":"one\n"}`)
+	if !strings.HasPrefix(created, path+" | revision: ") {
+		t.Fatalf("create returned %q", created)
 	}
+	createRevision := strings.TrimPrefix(created, path+" | revision: ")
 	var files [][2]string
 	if err := json.Unmarshal([]byte(content("A", `{}`)), &files); err != nil || len(files) != 1 || files[0] != [2]string{"notes.md", path} {
 		t.Fatalf("list = %v, %v", files, err)
@@ -57,16 +60,24 @@ func TestDraftFiles(t *testing.T) {
 	if err := os.WriteFile(path, []byte("from editor\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	var read [2]string
-	if err := json.Unmarshal([]byte(content("A", `{"name":"notes.md"}`)), &read); err != nil || read != [2]string{"from editor\n", path} {
-		t.Fatalf("read = %v, %v", read, err)
+	read := content("A", `{"name":"notes.md"}`)
+	if !strings.HasPrefix(read, path+" | revision: ") {
+		t.Fatalf("read = %q", read)
+	}
+	if !strings.Contains(read, "\n1 | from editor") {
+		t.Fatalf("read missing numbered content: %q", read)
+	}
+	readRevision := strings.SplitN(strings.TrimPrefix(read, path+" | revision: "), " ", 2)[0]
+	if readRevision == createRevision {
+		t.Fatalf("read revision %q unchanged after external write", readRevision)
 	}
 	if got := content("B", `{}`); got != `[]` {
 		t.Fatalf("another session saw %q", got)
 	}
 	pathB := filepath.Join(root, "B", "notes.md")
-	if got := content("B", `{"name":"notes.md","content":""}`); got != pathB {
-		t.Fatalf("empty create returned %q", got)
+	gotB := content("B", `{"name":"notes.md","content":""}`)
+	if !strings.HasPrefix(gotB, pathB+" | revision: ") {
+		t.Fatalf("empty create returned %q", gotB)
 	}
 	if b, err := os.ReadFile(pathB); err != nil || len(b) != 0 {
 		t.Fatalf("empty draft: %q, %v", b, err)

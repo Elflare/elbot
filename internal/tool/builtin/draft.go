@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"elbot/internal/contextinfo"
+	"elbot/internal/fileops"
 	"elbot/internal/operationresult"
 	"elbot/internal/tool/share"
 )
@@ -17,8 +19,8 @@ import (
 // root 是所有会话共用的草稿根目录；只在首次创建文件时建立会话子目录。
 func draft(root string) share.ToolDefinition {
 	return share.NewBuilder("draft").ForegroundOnly().SuperadminOnly().Weavable().Tags("files").Risk(share.RiskMedium).
-		Description("草稿，可随时读写和执行；path=绝对路径；无参→[(name, path)]；两参→创建并返回绝对路径；重名→提示，不覆盖。").
-		String("name", "仅name→(content, path)。").String("content", "创建内容。").
+		Description("草稿，可随时读写和执行；path=绝对路径；无参→[(name, path)]；两参→创建并返回 path | revision；仅 name:读；重名→提示，不覆盖。").
+		String("name", "仅name→读草稿。").String("content", "创建内容。").
 		Build(func(ctx context.Context, req share.CallRequest, info share.Info) (prep operationresult.Result[*share.PreparedCall], err error) {
 			var args struct {
 				Name    *string `json:"name"`
@@ -82,12 +84,21 @@ func draft(root string) share.ToolDefinition {
 						result.Status, result.Message = operationresult.InvalidTarget, "草稿不是普通文件"
 						return result, path, nil
 					}
-					content, err := os.ReadFile(path)
+					loaded, err := fileops.ReadFileWithLimit(path, "auto", fileToolMaxBytes)
 					if err != nil {
 						return result, path, err
 					}
-					data, _ := json.Marshal([2]string{string(content), path})
-					text = string(data)
+					if loaded.Status != operationresult.Success {
+						result.Status, result.Message = loaded.Status, loaded.Message
+						return result, path, nil
+					}
+					lines := fileops.SplitLines(loaded.Data.Text)
+					var b strings.Builder
+					fmt.Fprintf(&b, "%s | %d lines\n", readFileHeader(loaded.Data), len(lines))
+					for i, line := range lines {
+						fmt.Fprintf(&b, "%d | %s\n", i+1, line)
+					}
+					text = b.String()
 				default:
 					if err := os.MkdirAll(dir, 0700); err != nil {
 						return result, path, err
@@ -104,7 +115,7 @@ func draft(root string) share.ToolDefinition {
 					if err := errors.Join(err, file.Close()); err != nil {
 						return result, path, err
 					}
-					text = path
+					text = fmt.Sprintf("%s | revision: %s", path, fileops.ContentRevision([]byte(*args.Content)))
 				}
 				result.Status, result.Data = operationresult.Success, &share.Result{Content: text}
 				return result, path, nil
