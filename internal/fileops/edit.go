@@ -30,7 +30,7 @@ overwrite(new_text)：替换全文，必须独占批次。`},
 		"end_line":    map[string]any{"type": "integer", "description": "replace/delete结束行(含)，默认line。"},
 		"new_text":    map[string]any{"type": "string", "description": "replace 整行时保留末行原有的行终止符，空串表示留空行；按 old_text 替换时不补换行，空串表示删除片段。overwrite 不补换行；插入按整行块处理。缩进自带。"},
 		"old_text":    map[string]any{"type": "string", "description": "非空精确匹配文本，可跨行。"},
-		"anchor":      map[string]any{"type": "string", "description": "非空单行前缀，不带缩进；匹配目标行去除前导空格/Tab后的文本。"},
+		"anchor":      map[string]any{"type": "string", "description": "非空单行前缀；匹配时忽略 anchor 和目标行的前导空格及 Tab。"},
 		"index":       map[string]any{"type": "integer", "minimum": 1, "description": "old_text/anchor的第几个匹配，1-based；与all_matches=true互斥。"},
 		"all_matches": map[string]any{"type": "boolean", "description": "true→全部old_text/anchor匹配；默认false。多处匹配且未选index/true→报错并返回候选编号。"},
 	}
@@ -128,7 +128,11 @@ func resolveEdit(text string, lines []editSourceLine, edit Edit, operation strin
 			label = "old_text"
 			matches = findContentMatches(text, NormalizeEditText(edit.OldText))
 		} else {
-			matches = findLineMatches(lines, NormalizeEditText(edit.Anchor))
+			edit.Anchor = strings.TrimLeft(edit.Anchor, " \t")
+			if edit.Anchor == "" {
+				return nil, fmt.Errorf("anchor must contain a character other than space or tab")
+			}
+			matches = findLineMatches(lines, edit.Anchor)
 		}
 		var err error
 		locations, err = selectMatches(text, matches, edit.Index, edit.AllMatches, label)

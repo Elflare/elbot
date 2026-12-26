@@ -8,6 +8,7 @@
 
 ### Changed
 
+- 优化 `edit_file` ，对llm更友好。
 - Elnis 的 token 去掉了分类，同时支持多个了
 - 更新文件引用输入
 - `/usage` 会跳过缺失或无效用量。
