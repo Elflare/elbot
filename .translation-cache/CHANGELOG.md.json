@@ -1,5 +1,13 @@
 {
   "segments": {
+    "CHANGELOG.md:section:36ab0e98be5a32ba41afbd7851254d3b1df6eb04ae7cfd1312ce1a6be4d0478b": {
+      "kind": "section",
+      "source": "### Changed\n\n- 优化 `edit_file` ，对llm更友好。\n- Elnis 的 token 去掉了分类，同时支持多个了\n- 更新文件引用输入\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
+      "source_file": "CHANGELOG.md",
+      "source_hash": "de30cb760956bde5307158c23b63ad933ad3430a2ac1f433b6b7c560229ebbea",
+      "translation": "### Changed\n\n- Optimized `edit_file` to be more LLM-friendly.\n- Removed categories from Elnis tokens and added support for multiple tokens.\n- Updated file reference input.\n- `/usage` will now skip missing or invalid usage data.\n- `app.toml` is no longer compatible with old Elnis configurations.\n\n",
+      "updated_at": 1798286511
+    },
     "CHANGELOG.md:section:81a7c53c29f3e5a95480cfb50537579f1cc9388bd54d72925522d1bff5dea5e9": {
       "kind": "section",
       "source": "### Added\n\n- 新增 `api_mode = \"gemini\"`，支持Gemini `GenerateContent` API。\n\n",
@@ -16,14 +24,6 @@
       "translation": "## See releases for historical change logs\n",
       "updated_at": 1794709262
     },
-    "CHANGELOG.md:section:bf7d7ddd1bc49d7cfa76b472b89c5c5f851d595c0a2ee87e05f8d72f0c4119f3": {
-      "kind": "section",
-      "source": "### Changed\n\n- Elnis 的 token 去掉了分类，同时支持多个了\n- 更新文件引用输入\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
-      "source_file": "CHANGELOG.md",
-      "source_hash": "9faaa257b02291bdcf8b938cd5485829ddaec443f809928a69a434e7eb97dfb3",
-      "translation": "### Changed\n\n- Elnis tokens no longer have categories and now support multiple tokens.\n- Updated file reference input.\n- `/usage` will skip missing or invalid usage.\n- `app.toml` is no longer compatible with old Elnis configurations.\n\n",
-      "updated_at": 1797410184
-    },
     "CHANGELOG.md:section:c81f24ec101fd260701bc21534b5c556f73648cb510f916339e41fad361974c2": {
       "kind": "section",
       "source": "### Fixed\n\n- 修复 QQ官方和OneBot 媒体过期bug\n- 修复 `shell` 退出bug\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n",
@@ -34,8 +34,8 @@
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "dad026216a54c48e55692269aac0d86e98a04dca07b6ab737bed04434dd69d41",
+  "source_hash": "5659568709bc290e78441a30d7d84d52e6990e55c9c447283bb651165adec9b4",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1797644200,
+  "updated_at": 1798286511,
   "version": 3
 }

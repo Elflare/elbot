@@ -10,9 +10,10 @@
 
 ### Changed
 
-- Elnis tokens no longer have categories and now support multiple tokens.
+- Optimized `edit_file` to be more LLM-friendly.
+- Removed categories from Elnis tokens and added support for multiple tokens.
 - Updated file reference input.
-- `/usage` will skip missing or invalid usage.
+- `/usage` will now skip missing or invalid usage data.
 - `app.toml` is no longer compatible with old Elnis configurations.
 
 ### Fixed
