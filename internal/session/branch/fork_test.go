@@ -73,7 +73,7 @@ func TestForkModesAndOwnership(t *testing.T) {
 				if err != nil || latest.Mode != mode || latest.Metadata != source.Metadata {
 					t.Fatalf("source changed: %+v %v", latest, err)
 				}
-				if strings.Contains(row.Metadata, "source_only") || strings.Contains(row.Metadata, "background_kind") || !strings.Contains(row.Metadata, "llm_origin") {
+				if !strings.Contains(row.Metadata, "source_only") || strings.Contains(row.Metadata, "background_kind") || !strings.Contains(row.Metadata, "llm_origin") {
 					t.Fatalf("inheritance: %s", row.Metadata)
 				}
 			})

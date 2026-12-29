@@ -23,6 +23,12 @@ type BackgroundCopyRequest struct {
 	Metadata        storage.SessionMetadata // 调用方的业务字段，不由本方法原地修改。
 }
 
+// copyMetadata 原地移除源会话的原生上下文引用，新会话使用自己的派生材料。
+func copyMetadata(fields storage.SessionMetadata) {
+	delete(fields, "llm_checkpoint")
+	delete(fields, "llm_seed")
+}
+
 // CopyForeground creates a foreground copy when a superadmin resumes a session from another platform.
 func (s *Service) CopyForeground(ctx context.Context, target share.Scope, sourceID string) (operationresult.Result[*storage.Session], bool, error) {
 	if !target.IsSuperadmin {
@@ -109,8 +115,7 @@ func (s *Service) CopyForeground(ctx context.Context, target share.Scope, source
 	if err != nil {
 		return operationresult.Result[*storage.Session]{}, false, err
 	}
-	delete(fields, "llm_checkpoint")
-	delete(fields, "llm_seed")
+	copyMetadata(fields)
 	if err := idOrigin.Save(fields); err != nil {
 		return operationresult.Result[*storage.Session]{}, false, err
 	}

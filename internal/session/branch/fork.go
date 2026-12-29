@@ -52,7 +52,7 @@ func (s *Service) Fork(ctx context.Context, scope share.Scope, fromMessageID str
 		if err != nil {
 			return operationresult.Result[struct{}]{}, err
 		}
-		if !canForkAccess(scope, source) {
+		if !share.CanAccess(scope, source) {
 			return operationresult.Result[struct{}]{Status: operationresult.Forbidden, Message: "session is not accessible in current scope"}, nil
 		}
 		origin, _, err = share.Origin(source)
@@ -112,10 +112,14 @@ func (s *Service) Fork(ctx context.Context, scope share.Scope, fromMessageID str
 	if err != nil {
 		return operationresult.Result[*storage.Session]{}, err
 	}
-	if !canForkAccess(scope, latest) {
+	if !share.CanAccess(scope, latest) {
 		return operationresult.Result[*storage.Session]{Status: operationresult.Forbidden, Message: "session is not accessible in current scope"}, nil
 	}
-	after, _, err := share.Origin(latest)
+	fields, err := storage.DecodeSessionMetadata(latest.Metadata)
+	if err != nil {
+		return operationresult.Result[*storage.Session]{}, err
+	}
+	after, _, err := share.OriginFromMetadata(fields)
 	if err != nil {
 		return operationresult.Result[*storage.Session]{}, err
 	}
@@ -139,9 +143,16 @@ func (s *Service) Fork(ctx context.Context, scope share.Scope, fromMessageID str
 	if boundary != latestBoundary.Data {
 		return operationresult.Result[*storage.Session]{Status: operationresult.Conflict, Message: "source fork boundary changed"}, nil
 	}
-	fields := storage.SessionMetadata{}
-	if err := share.InheritOrigin(after, fields); err != nil {
-		return operationresult.Result[*storage.Session]{}, err
+	copyMetadata(fields)
+	delete(fields, "last_usage")
+	delete(fields, "context_compact")
+	delete(fields, "foreground_origin")
+	delete(fields, "title_renamed")
+	delete(fields, "title_source")
+	for key := range fields {
+		if strings.HasPrefix(key, "cron_") {
+			delete(fields, key)
+		}
 	}
 	if err := idOrigin.Save(fields); err != nil {
 		return operationresult.Result[*storage.Session]{}, err
@@ -167,10 +178,6 @@ func (s *Service) Fork(ctx context.Context, scope share.Scope, fromMessageID str
 	}
 	s.deps.Bindings.SetCurrent(locked, scope, row.ID)
 	return operationresult.Result[*storage.Session]{Status: operationresult.Success, Data: row}, nil
-}
-
-func canForkAccess(scope share.Scope, row *storage.Session) bool {
-	return scope.IsSuperadmin || share.CanAccess(scope, row)
 }
 
 func (s *Service) forkBoundary(ctx context.Context, sourceID string, message *storage.Message) (operationresult.Result[string], error) {
