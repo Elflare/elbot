@@ -8,13 +8,13 @@
       "translation": "### Fixed\n\n- Fixed an issue where `/status` still displayed the successor after switching back to a Session prior to context compaction.\n- Fixed an issue where discovered tools were lost and required rediscovery after forking the current session.\n- Fixed media expiration bugs in Official QQ and OneBot.\n- Fixed a bug when exiting `shell`.\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as message segments by the bridge and rejected for sending.\n\n",
       "updated_at": 1798782799
     },
-    "CHANGELOG.md:section:36ab0e98be5a32ba41afbd7851254d3b1df6eb04ae7cfd1312ce1a6be4d0478b": {
+    "CHANGELOG.md:section:5bb48b890b7884d2685eaaac1a10be589ff83565159021f01346c07985257173": {
       "kind": "section",
-      "source": "### Changed\n\n- 优化 `edit_file` ，对llm更友好。\n- Elnis 的 token 去掉了分类，同时支持多个了\n- 更新文件引用输入\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
+      "source": "### Changed\n\n- 所有工具超时单位统一为秒。\n- 优化 `edit_file` ，对llm更友好。\n- Elnis 的 token 去掉了分类，同时支持多个了\n- 更新文件引用输入\n- `/usage` 会跳过缺失或无效用量。\n- app.toml不再兼容旧elnis配置\n\n",
       "source_file": "CHANGELOG.md",
-      "source_hash": "de30cb760956bde5307158c23b63ad933ad3430a2ac1f433b6b7c560229ebbea",
-      "translation": "### Changed\n\n- Optimized `edit_file` to be more LLM-friendly.\n- Removed categories from Elnis tokens and added support for multiple tokens.\n- Updated file reference input.\n- `/usage` will now skip missing or invalid usage data.\n- `app.toml` is no longer compatible with old Elnis configurations.\n\n",
-      "updated_at": 1798286511
+      "source_hash": "9efcd35b26f4d0e42e9d494f3f3fc5f75a07261dfd6ff8da4f6643f730a78187",
+      "translation": "### Changed\n\n- All tool timeout units are unified to seconds.\n- Optimized `edit_file` to be more LLM-friendly.\n- Removed categories for Elnis tokens and added support for multiple tokens.\n- Updated file reference input.\n- `/usage` will now skip missing or invalid usage data.\n- `app.toml` is no longer compatible with old Elnis configurations.\n\n",
+      "updated_at": 1798802708
     },
     "CHANGELOG.md:section:81a7c53c29f3e5a95480cfb50537579f1cc9388bd54d72925522d1bff5dea5e9": {
       "kind": "section",
@@ -34,8 +34,8 @@
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "3330ce63a32cb01fc8fb070b4a1769d84eccd755f00d9af251b4a626ef5fadc0",
+  "source_hash": "5cf10819fe371db6ce00212a71aa33c21dc1f71ee43fc880de2091ec3a3519b5",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1798782799,
+  "updated_at": 1798802708,
   "version": 3
 }
