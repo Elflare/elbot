@@ -77,6 +77,11 @@ func (r *Store) CreateMaterial(ctx context.Context, req SessionMaterialCreate) e
 	if err := createSession(ctx, tx, req.Session); err != nil {
 		return err
 	}
+	if req.Compaction {
+		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET compacted_to = ? WHERE id = ?`, req.Session.ID, req.SourceSessionID); err != nil {
+			return fmt.Errorf("link compacted session: %w", err)
+		}
+	}
 	for _, message := range req.Messages {
 		if message == nil || message.SessionID != req.Session.ID {
 			return fmt.Errorf("copied message session mismatch")

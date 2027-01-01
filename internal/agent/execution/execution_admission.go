@@ -36,18 +36,18 @@ func (c *ExecutionCoordinator) ResolveInput(ctx context.Context, text string) (c
 	defer release()
 	if !fork {
 		result, err = c.sessionForInput(locked, text)
-		if err != nil {
-			return ctx, operationresult.Result[*storage.Session]{}, err
+		if err != nil || result.Status != operationresult.Success {
+			return ctx, result, err
 		}
-		if result.Status != operationresult.Success {
-			return ctx, result, nil
+		if result.Data.CompactedTo != "" {
+			// 平台 current 在原 Scope 内切换；显式后继有独立地址，先释放旧地址。
+			if scope.TargetSessionID != "" {
+				release()
+			}
+			return c.followCompaction(locked, result.Data.CompactedTo)
 		}
 	}
-	bound, captured, err := agentshare.CaptureSessionBinding(locked, c.deps.Sessions, c.deps.Identity, result.Data.ID)
-	if err != nil || captured.Status != operationresult.Success {
-		return ctx, captured, err
-	}
-	return bound, captured, nil
+	return agentshare.CaptureSessionBinding(locked, c.deps.Sessions, c.deps.Identity, result.Data.ID)
 }
 
 func (c *ExecutionCoordinator) enterTurn(ctx context.Context, row *storage.Session) (context.Context, operationresult.Result[struct{}], func(), error) {

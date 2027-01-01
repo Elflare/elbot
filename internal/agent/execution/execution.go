@@ -92,18 +92,9 @@ func (c *ExecutionCoordinator) Run(ctx context.Context, row *storage.Session, te
 		}
 		ctx = c.deps.View.Context(ctx)
 		if row.ID != previousID && !agentshare.IsBackgroundSession(row) {
-			current, err := c.deps.Sessions.CurrentBound(ctx, c.deps.Identity.Scope(ctx))
-			if err != nil || current.Status != operationresult.Success {
-				runErr = cmp.Or(runErr, err)
-				operation = operationresult.Result[struct{}]{Status: current.Status, Message: current.Message}
-				break
-			}
-			binding := current.Data.Binding
-			if binding.SessionID() != row.ID {
-				operation = operationresult.Result[struct{}]{Status: operationresult.Conflict, Message: "当前会话已切换，请重新发送消息"}
-				break
-			}
-			ctx = session.WithBinding(ctx, binding)
+			// 沿用本次交接取得的句柄，下一次 enterTurn 会复核其有效性。
+			binding, _ := session.BindingFromContext(requestCtx)
+			ctx = withCompactedBinding(ctx, binding)
 		}
 		text = input.Text
 		ctx = agentshare.WithInboundTurnInput(ctx, input)

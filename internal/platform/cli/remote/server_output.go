@@ -94,6 +94,13 @@ type remoteDisplayTarget struct {
 	client    *remoteClientConn
 }
 
+func (t remoteDisplayTarget) FollowSession(oldID, nextID string) {
+	msg := remoteMessage{Type: remoteMsgSessionBindingChanged, SessionID: oldID, NextSessionID: nextID}
+	if err := t.client.write(t.server.transportCtx, msg); err != nil {
+		t.client.logControlSendFailure(t.server.transportCtx, msg.Type, err)
+	}
+}
+
 func (t remoteDisplayTarget) TargetID() string { return fmt.Sprintf("%p", t.client) }
 
 func (t remoteDisplayTarget) SendReply(ctx context.Context, outputs []delivery.Output) error {

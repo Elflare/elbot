@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- 修复切回压缩前的 Session 后 `/status` 仍显示后继的问题。
 - 修复 Fork 自己的会话后已发现的工具丢失、需要重新发现的问题。
 - 修复 QQ官方和OneBot 媒体过期bug
 - 修复 `shell` 退出bug

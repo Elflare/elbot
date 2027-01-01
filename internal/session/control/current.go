@@ -116,7 +116,6 @@ func (s *Service) CurrentBound(ctx context.Context, scope share.Scope) (operatio
 	}
 	defer leaveScope()
 	binding := s.CurrentBinding(scope)
-	// 显式目标只用于首次绑定；压缩等操作提交的新绑定才是执行的当前会话。
 	id := scope.TargetSessionID
 	if binding != nil {
 		id = binding.SessionID()
@@ -152,6 +151,43 @@ func (s *Service) CurrentBound(ctx context.Context, scope share.Scope) (operatio
 		}
 	}
 	return operationresult.Result[CurrentBoundData]{Status: operationresult.Success, Data: CurrentBoundData{Session: row, Binding: binding}}, nil
+}
+
+// FollowCompaction 只激活压缩链末端。每次仅持有当前一跳的准入，不嵌套不同地址的锁。
+func (s *Service) FollowCompaction(ctx context.Context, scope share.Scope, id string) (operationresult.Result[CurrentBoundData], error) {
+	for {
+		if scope.TargetSessionID != "" {
+			scope.TargetSessionID = id
+		}
+		locked, release, err := s.EnterActivation(ctx, scope, id)
+		if err != nil {
+			return operationresult.Result[CurrentBoundData]{}, err
+		}
+		row, err := s.deps.Sessions.GetSession(locked, id)
+		if err == nil && row.CompactedTo != "" {
+			release()
+			id = row.CompactedTo
+			continue
+		}
+		defer release()
+		if errors.Is(err, storage.ErrNotFound) {
+			return operationresult.Result[CurrentBoundData]{Status: operationresult.Conflict, Message: "压缩后继已删除，请重新发送消息"}, nil
+		}
+		if err != nil {
+			return operationresult.Result[CurrentBoundData]{}, err
+		}
+		if !share.CanAccess(scope, row) || row.Platform != scope.Platform || share.IsBackground(row) {
+			return operationresult.Result[CurrentBoundData]{Status: operationresult.Forbidden, Message: "无法继续此压缩会话"}, nil
+		}
+		if row.ArchivedAt != nil {
+			return operationresult.Result[CurrentBoundData]{Status: operationresult.Rejected, Message: "会话 " + id + " 已归档，取消归档后可继续"}, nil
+		}
+		if s.currentBusy(scope, id) {
+			return operationresult.Result[CurrentBoundData]{Status: operationresult.Busy, Message: "会话正忙"}, nil
+		}
+		s.SetCurrent(locked, scope, id)
+		return operationresult.Result[CurrentBoundData]{Status: operationresult.Success, Data: CurrentBoundData{Session: row, Binding: s.CurrentBinding(scope)}}, nil
+	}
 }
 
 func (s *Service) ResetCurrent(ctx context.Context, scope share.Scope) (operationresult.Result[struct{}], error) {

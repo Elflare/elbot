@@ -723,4 +723,20 @@ CREATE TABLE message_native_content (
     payload_json TEXT NOT NULL CHECK(json_valid(payload_json))
 );
 `},
+	{version: 34, name: "session_compacted_to", sql: `
+ALTER TABLE sessions ADD COLUMN compacted_to TEXT REFERENCES sessions(id) ON DELETE SET NULL;
+
+-- 同源有多条历史压缩时取最后创建的一条。副本可能继承摘要，但不属于原压缩链。
+WITH links AS (
+    SELECT src.id, max(dst.rowid) AS target
+    FROM sessions dst JOIN sessions src ON src.id = CASE WHEN json_valid(dst.metadata)
+        THEN json_extract(dst.metadata, '$.context_compact.source_session_id') END
+    WHERE dst.rowid > src.rowid AND dst.parent_session_id IS NULL
+      AND dst.platform = src.platform AND dst.owner_platform = src.owner_platform AND dst.owner_id = src.owner_id
+      AND dst.chat_type = src.chat_type AND dst.chat_id = src.chat_id AND dst.mode != 'background'
+    GROUP BY src.id
+)
+UPDATE sessions SET compacted_to = dst.id
+FROM links JOIN sessions dst ON dst.rowid = links.target WHERE sessions.id = links.id;
+`},
 }

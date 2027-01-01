@@ -7,6 +7,7 @@ import (
 	"time"
 
 	agentshare "elbot/internal/agent/share"
+	"elbot/internal/contextinfo"
 	"elbot/internal/contextmgr"
 	"elbot/internal/modelmgr"
 	"elbot/internal/operationresult"
@@ -26,7 +27,43 @@ func (c *ExecutionCoordinator) CompactCurrent(ctx context.Context, triggerReason
 		return current, nil
 	}
 	row := current.Data
-	return c.runCompact(ctx, row, c.deps.Identity.Scope(ctx), triggerReason, c.deps.SelectionForTurn(ctx, row))
+	if row.CompactedTo != "" {
+		_, target, err := c.followCompaction(ctx, row.CompactedTo)
+		return target, err
+	}
+	next, err := c.runCompact(ctx, row, c.deps.Identity.Scope(ctx), triggerReason, c.deps.SelectionForTurn(ctx, row))
+	if err == nil && next.Status == operationresult.Success {
+		notifyCompaction(ctx, next.Data.ID)
+	}
+	return next, err
+}
+
+func (c *ExecutionCoordinator) followCompaction(ctx context.Context, id string) (context.Context, operationresult.Result[*storage.Session], error) {
+	target, err := c.deps.Sessions.FollowCompaction(ctx, c.deps.Identity.Scope(ctx), id)
+	if err != nil || target.Status != operationresult.Success {
+		return ctx, operationresult.Result[*storage.Session]{Status: target.Status, Message: target.Message}, err
+	}
+	notifyCompaction(ctx, target.Data.Session.ID)
+	return withCompactedBinding(ctx, target.Data.Binding), operationresult.Result[*storage.Session]{Status: operationresult.Success, Data: target.Data.Session}, nil
+}
+
+func withCompactedBinding(ctx context.Context, binding *sessionpkg.Binding) context.Context {
+	if info, ok := contextinfo.ConversationFromContext(ctx); ok && info.TargetSessionID != "" {
+		info.TargetSessionID = binding.SessionID()
+		ctx = contextinfo.WithConversation(ctx, info)
+	}
+	return sessionpkg.WithBinding(ctx, binding)
+}
+
+// 显式订阅只切换发起连接，不改变其他连接选择的历史会话。
+func notifyCompaction(ctx context.Context, id string) {
+	info, _ := contextinfo.ConversationFromContext(ctx)
+	if info.TargetSessionID == "" || info.TargetSessionID == id {
+		return
+	}
+	if target, ok := info.PlatformData.(interface{ FollowSession(string, string) }); ok {
+		target.FollowSession(info.TargetSessionID, id)
+	}
 }
 
 func (c *ExecutionCoordinator) runCompact(ctx context.Context, current *storage.Session, scope sessionpkg.Scope, triggerReason string, selection modelmgr.Selection) (result operationresult.Result[*storage.Session], runErr error) {
@@ -144,16 +181,6 @@ func (c *ExecutionCoordinator) runCompact(ctx context.Context, current *storage.
 			return operationresult.Result[*storage.Session]{Status: operationresult.Conflict, Message: "上下文压缩已完成，但新会话已有其他执行，无法继续当前处理"}, nil
 		}
 	}
-	if e := turn.ExecutionFromContext(ctx); e != nil && e.Foreground() != nil {
-		current, err := c.deps.Sessions.CurrentBound(locked, scope)
-		if err != nil {
-			return operationresult.Result[*storage.Session]{}, err
-		}
-		if current.Status != operationresult.Success {
-			return operationresult.Result[*storage.Session]{Status: current.Status, Message: current.Message}, nil
-		}
-		e.Adopt(sessionpkg.WithBinding(e.Foreground(), current.Data.Binding), *next)
-	}
 	return created, nil
 }
 
@@ -223,14 +250,14 @@ func (c *ExecutionCoordinator) compactBeforeTurn(ctx context.Context, session *s
 		session = next.Data
 		ctx = c.deps.View.Context(ctx)
 		if !agentshare.IsBackgroundSession(session) {
-			current, err := c.deps.Sessions.CurrentBound(ctx, c.deps.Identity.Scope(ctx))
-			if err != nil {
-				return ctx, operationresult.Result[*storage.Session]{}, err
+			ctx, next, err = c.followCompaction(ctx, session.ID)
+			if err != nil || next.Status != operationresult.Success {
+				c.deps.Turns.ReleaseReservation(session.ID, turn.ExecutionFromContext(ctx))
+				return ctx, next, err
 			}
-			if current.Status != operationresult.Success {
-				return ctx, operationresult.Result[*storage.Session]{Status: current.Status, Message: current.Message}, nil
+			if e := turn.ExecutionFromContext(ctx); e != nil && e.Foreground() != nil {
+				e.Adopt(ctx, *session)
 			}
-			ctx = sessionpkg.WithBinding(ctx, current.Data.Binding)
 		}
 		_, _ = out.Send(ctx, delivery.StreamEvent{Type: delivery.StreamSend, Text: "compacted → " + session.ID})
 	}

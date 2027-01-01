@@ -111,7 +111,7 @@ func TestSessionIDResetReservationAndCompaction(t *testing.T) {
 	}
 }
 
-func TestAddressedBindingFollowsCompaction(t *testing.T) {
+func TestAddressedStatusKeepsSourceAfterCompaction(t *testing.T) {
 	svc, _ := newTestService(t)
 	ctx := t.Context()
 	scope := Scope{Owner: contextinfo.ActorIdentity{Platform: "cli", ID: "local"}, Platform: "cli", ChatID: "local", ChatType: contextinfo.ChatPrivate}
@@ -132,27 +132,17 @@ func TestAddressedBindingFollowsCompaction(t *testing.T) {
 	if err != nil || next.Status != operationresult.Success {
 		t.Fatal(next, err)
 	}
-	locked, leave, err := svc.EnterActivation(ctx, scope, id)
-	if err != nil {
-		t.Fatal(err)
+	status, err := svc.Status(ctx, scope)
+	if err != nil || status.Status != operationresult.Success || status.Data.Session.ID != first.Data.ID || status.Data.Session.CompactedTo != id {
+		t.Fatalf("source status after compaction: %+v %v", status, err)
 	}
-	defer leave()
-	var committed *Binding
-	for range 2 {
-		r, err := svc.CurrentBound(locked, scope)
-		if err != nil || r.Status != operationresult.Success || r.Data.Session.ID != id || r.Data.Binding.SessionID() != id || !r.Data.Binding.Valid() {
-			t.Fatalf("compacted session %s lost: %+v %v", id, r, err)
-		}
-		if committed != nil && committed != r.Data.Binding {
-			t.Fatal("reading replaced the binding")
-		}
-		committed = r.Data.Binding
-	}
-	r, err := svc.GetOrCreateCurrent(locked, scope, "continue")
-	if err != nil || r.Status != operationresult.Success || r.Data.ID != id {
-		t.Fatalf("continued in wrong session: %+v %v", r, err)
+	scope.TargetSessionID = id
+	bound, err := svc.CurrentBound(ctx, scope)
+	if err != nil || bound.Status != operationresult.Success || bound.Data.Session.ID != id || !bound.Data.Binding.Valid() {
+		t.Fatalf("compacted session: %+v %v", bound, err)
 	}
 }
+
 func TestSessionIDForkCopyAndPromotion(t *testing.T) {
 	svc, store := newTestService(t)
 	scope := Scope{Owner: contextinfo.ActorIdentity{Platform: "qqonebot", ID: "owner"}, Platform: "qqonebot", ChatID: "private", ChatType: contextinfo.ChatPrivate}

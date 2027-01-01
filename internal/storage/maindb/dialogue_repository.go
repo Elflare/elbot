@@ -103,6 +103,7 @@ type NativeWindowRecords struct {
 // its prepared material. It exposes neither a transaction nor callbacks.
 type SessionMaterialCreate struct {
 	Session              *Session
+	Compaction           bool // 同一事务内将前台来源的压缩去向指向新会话；Fork 和副本不设置。
 	Messages             []*Message
 	ToolCallRecords      []ToolCallRecord  // 复制的调用记录，与新 Session 一并原子提交。
 	CopiedMessageIDs     map[string]string // Source to destination IDs for materialized copies.

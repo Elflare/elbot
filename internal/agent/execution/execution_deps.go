@@ -40,6 +40,7 @@ type ExecutionSessions interface {
 	CreateCompacted(context.Context, session.Scope, string, session.CompactedRequest) (operationresult.Result[*storage.Session], error)
 	Current(context.Context, session.Scope) (operationresult.Result[*storage.Session], error)
 	CurrentBound(context.Context, session.Scope) (operationresult.Result[session.CurrentBoundData], error)
+	FollowCompaction(context.Context, session.Scope, string) (operationresult.Result[session.CurrentBoundData], error)
 	EnterActivation(context.Context, session.Scope, ...string) (context.Context, func(), error)
 	EnterScope(context.Context, session.Scope) (context.Context, func(), error)
 	EnterSessions(context.Context, ...string) (context.Context, func(), error)

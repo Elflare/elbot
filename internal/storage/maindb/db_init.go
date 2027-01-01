@@ -7,7 +7,7 @@ import (
 )
 
 // createLatestDBSQL contains the final schema and applied-version baseline through
-// migration 32. Update both together when refreshing this snapshot.
+// migration 34. Update both together when refreshing this snapshot.
 const createLatestDBSQL = `
 CREATE TABLE schema_migrations (
     version INTEGER PRIMARY KEY,
@@ -35,6 +35,7 @@ CREATE TABLE sessions (
     task_type TEXT NOT NULL DEFAULT '',
     task_id TEXT NOT NULL DEFAULT '',
     task_name TEXT NOT NULL DEFAULT '',
+    compacted_to TEXT REFERENCES sessions(id) ON DELETE SET NULL,
     FOREIGN KEY(parent_session_id) REFERENCES sessions(id) ON DELETE SET NULL
 );
 
@@ -465,7 +466,8 @@ FROM (VALUES
     (30, 'remove_unused_record_ids'),
     (31, 'structured_identity'),
     (32, 'structured_message_content'),
-    (33, 'message_native_content')
+    (33, 'message_native_content'),
+    (34, 'session_compacted_to')
 );
 `
 

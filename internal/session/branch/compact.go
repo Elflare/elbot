@@ -63,6 +63,9 @@ func (s *Service) CreateCompacted(ctx context.Context, scope share.Scope, source
 			return operationresult.Result[*storage.Session]{Status: operationresult.Conflict, Message: "session binding expired"}, nil
 		}
 	}
+	if source.CompactedTo != "" {
+		return operationresult.Result[*storage.Session]{Status: operationresult.Conflict, Message: "会话已压缩，请重新发送消息"}, nil
+	}
 	sourceFields, err := storage.DecodeSessionMetadata(source.Metadata)
 	if err != nil {
 		return operationresult.Result[*storage.Session]{}, err
@@ -107,17 +110,20 @@ func (s *Service) CreateCompacted(ctx context.Context, scope share.Scope, source
 		}
 		messages = append(messages, message)
 	}
-	if req.Seed == nil && len(messages) == 0 {
-		err = s.deps.Sessions.CreateSession(ctx, row)
-	} else {
-		err = s.deps.Sessions.CreateMaterial(ctx, storage.SessionMaterialCreate{Session: row, Messages: messages, Seed: req.Seed,
-			SourceSessionID: sourceID, ExpectedCheckpointID: req.ExpectedCheckpointID})
-	}
+	err = s.deps.Sessions.CreateMaterial(ctx, storage.SessionMaterialCreate{
+		Session: row, Messages: messages, Seed: req.Seed, Compaction: !background,
+		SourceSessionID: sourceID, ExpectedCheckpointID: req.ExpectedCheckpointID,
+	})
 	if err != nil {
 		return operationresult.Result[*storage.Session]{}, err
 	}
 	if !background {
-		s.deps.Bindings.SetCurrent(ctx, scope, row.ID)
+		// 显式地址只绑定自身；交接后按新地址准入，不把旧地址改成别名。
+		if scope.TargetSessionID != "" {
+			s.deps.Bindings.SetCurrent(ctx, scope, "")
+		} else {
+			s.deps.Bindings.SetCurrent(ctx, scope, row.ID)
+		}
 	}
 	return operationresult.Result[*storage.Session]{Status: operationresult.Success, Data: row}, nil
 }

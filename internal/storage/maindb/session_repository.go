@@ -25,6 +25,7 @@ type Session struct {
 	TaskName          string // 任务展示名，不参与身份比较。
 	ID                string
 	ParentSessionID   string
+	CompactedTo       string // 直接压缩后继；仅创建压缩材料时设置，后继被删除时由外键清空。
 	ForkFromMessageID string
 	Owner             contextinfo.ActorIdentity
 	Platform          string
@@ -128,14 +129,12 @@ INSERT INTO sessions (
 	return nil
 }
 
-func (r *Store) GetSession(ctx context.Context, id string) (*Session, error) {
-	row := r.db.QueryRowContext(ctx, `
-SELECT id, parent_session_id, fork_from_message_id, owner_platform, owner_id, platform, chat_type, chat_id, task_type, task_id, task_name,
-       mode, title, status, metadata, created_at, updated_at, archived_at, pinned_at
-FROM sessions
-WHERE id = ?`, id)
+const sessionByID = `SELECT id, parent_session_id, fork_from_message_id, owner_platform, owner_id, platform, chat_type, chat_id, task_type, task_id, task_name,
+       mode, title, status, metadata, created_at, updated_at, archived_at, pinned_at, coalesce(compacted_to, '')
+FROM sessions WHERE id = ?`
 
-	session, err := scanSession(row)
+func (r *Store) GetSession(ctx context.Context, id string) (*Session, error) {
+	session, err := scanSession(r.db.QueryRowContext(ctx, sessionByID, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, share.ErrNotFound
 	}
@@ -154,10 +153,7 @@ func (r *Store) MutateSession(ctx context.Context, id string, update func(*Sessi
 		return nil, fmt.Errorf("begin session update: %w", err)
 	}
 	defer tx.Rollback()
-	session, err := scanSession(tx.QueryRowContext(ctx, `
-SELECT id, parent_session_id, fork_from_message_id, owner_platform, owner_id, platform, chat_type, chat_id, task_type, task_id, task_name,
-       mode, title, status, metadata, created_at, updated_at, archived_at, pinned_at
-FROM sessions WHERE id = ?`, id))
+	session, err := scanSession(tx.QueryRowContext(ctx, sessionByID, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, share.ErrNotFound
 	}
@@ -274,6 +270,7 @@ func scanSession(row interface{ Scan(dest ...any) error }) (*Session, error) {
 		&times.updatedAt,
 		&times.archivedAt,
 		&times.pinnedAt,
+		&session.CompactedTo,
 	); err != nil {
 		return nil, err
 	}

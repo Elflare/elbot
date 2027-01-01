@@ -7,6 +7,7 @@ import (
 
 	"elbot/internal/contextinfo"
 	"elbot/internal/operationresult"
+	"elbot/internal/session/control"
 	"elbot/internal/session/share"
 )
 
@@ -36,7 +37,14 @@ func BindingFromContext(ctx context.Context) (*Binding, bool) {
 
 // CurrentBound 在同一次准入中取得会话快照和原始绑定，切离后切回也不会复用旧句柄。
 func (s *Supervisor) CurrentBound(ctx context.Context, scope Scope) (operationresult.Result[CurrentBoundData], error) {
-	result, err := s.control.CurrentBound(ctx, share.Scope(scope))
+	return boundResult(s.control.CurrentBound(ctx, share.Scope(scope)))
+}
+
+func (s *Supervisor) FollowCompaction(ctx context.Context, scope Scope, id string) (operationresult.Result[CurrentBoundData], error) {
+	return boundResult(s.control.FollowCompaction(ctx, share.Scope(scope), id))
+}
+
+func boundResult(result operationresult.Result[control.CurrentBoundData], err error) (operationresult.Result[CurrentBoundData], error) {
 	if err != nil {
 		return operationresult.Result[CurrentBoundData]{}, err
 	}
