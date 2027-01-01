@@ -1,12 +1,12 @@
 {
   "segments": {
-    "CHANGELOG.md:section:02a09f7192c7635e5ad2cc27c92c3ac9f7bc074cdb571ce96d1bafe20ea91a27": {
+    "CHANGELOG.md:section:06ac59841dfe4a1403ec47686f06b2a9fc653f590e8fa6fd04b0b6eb229bd92e": {
       "kind": "section",
-      "source": "### Fixed\n\n- 修复 Fork 自己的会话后已发现的工具丢失、需要重新发现的问题。\n- 修复 QQ官方和OneBot 媒体过期bug\n- 修复 `shell` 退出bug\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n",
+      "source": "### Fixed\n\n- 修复切回压缩前的 Session 后 `/status` 仍显示后继的问题。\n- 修复 Fork 自己的会话后已发现的工具丢失、需要重新发现的问题。\n- 修复 QQ官方和OneBot 媒体过期bug\n- 修复 `shell` 退出bug\n- 修复 QQ OneBot 单页通知的 JSON 数组正文被桥接器当作消息段而拒绝发送的问题。\n\n",
       "source_file": "CHANGELOG.md",
-      "source_hash": "3aa9c76d6e50d5a5ded799f354f4ad0924d127ba9e410e12bd8a5d7b6ccf8f4b",
-      "translation": "### Fixed\n\n- Fixed an issue where discovered tools were lost and required re-discovery after forking its own session.\n- Fixed media expiration bugs in Official QQ and OneBot.\n- Fixed `shell` exit bug.\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and rejected for sending.\n\n",
-      "updated_at": 1798525422
+      "source_hash": "e0158878d3decea10c2b7ab0b64d198c18c781d49b98e731692cc144d725c197",
+      "translation": "### Fixed\n\n- Fixed an issue where `/status` still displayed the successor after switching back to a Session prior to context compaction.\n- Fixed an issue where discovered tools were lost and required rediscovery after forking the current session.\n- Fixed media expiration bugs in Official QQ and OneBot.\n- Fixed a bug when exiting `shell`.\n- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as message segments by the bridge and rejected for sending.\n\n",
+      "updated_at": 1798782799
     },
     "CHANGELOG.md:section:36ab0e98be5a32ba41afbd7851254d3b1df6eb04ae7cfd1312ce1a6be4d0478b": {
       "kind": "section",
@@ -34,8 +34,8 @@
     }
   },
   "source": "CHANGELOG.md",
-  "source_hash": "8fa0696fe7a1b634f6f942087d3a87f62afe6e15120722b1e19da2a1ce3adc25",
+  "source_hash": "3330ce63a32cb01fc8fb070b4a1769d84eccd755f00d9af251b4a626ef5fadc0",
   "target": "CHANGELOG.en.md",
-  "updated_at": 1798525422,
+  "updated_at": 1798782799,
   "version": 3
 }

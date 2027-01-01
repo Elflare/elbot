@@ -18,9 +18,10 @@
 
 ### Fixed
 
-- Fixed an issue where discovered tools were lost and required re-discovery after forking its own session.
+- Fixed an issue where `/status` still displayed the successor after switching back to a Session prior to context compaction.
+- Fixed an issue where discovered tools were lost and required rediscovery after forking the current session.
 - Fixed media expiration bugs in Official QQ and OneBot.
-- Fixed `shell` exit bug.
-- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as a message segment by the bridge and rejected for sending.
+- Fixed a bug when exiting `shell`.
+- Fixed an issue where the JSON array body of QQ OneBot single-page notifications was treated as message segments by the bridge and rejected for sending.
 
 ## See releases for historical change logs
