@@ -455,9 +455,9 @@ func TestAsyncProcessTool(t *testing.T) {
 					}
 				case "timeout":
 					if name == "shell" {
-						args["timeout_ms"] = 1500
+						args["timeout_s"] = 1.5
 					} else {
-						args["timeout"] = 2
+						args["timeout_s"] = 2
 					}
 				}
 				raw, _ := json.Marshal(args)

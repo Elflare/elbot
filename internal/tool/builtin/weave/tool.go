@@ -28,7 +28,7 @@ type args struct {
 	Code     string
 	Mode     string
 	Packages []string
-	Timeout  int64
+	timeout  time.Duration
 }
 
 type pipes struct {
@@ -56,21 +56,24 @@ print(await send_file(path="weekly.md"))`).
 		String("path", "直接运行本地脚本，填路径，内容语法和code一致。").
 		String("mode", "省略：项目 uv，否则系统 Python。显式 uv：无项目用临时环境，准备失败回退系统 Python。", share.Enum("system", "uv")).
 		StringArray("packages", "临时依赖，仅 uv。项目外用 mode=\"uv\"。").
-		Integer("timeout", "总超时，秒，默认 10。").
+		Number("timeout_s", "总超时，秒，支持小数；默认10。").
 		Build(func(ctx context.Context, req share.CallRequest, info share.Info) (operationresult.Result[*share.PreparedCall], error) {
 			var input struct {
 				args
-				Code, Path *string
+				Code, Path     *string
+				TimeoutSeconds float64 `json:"timeout_s"`
 			}
 			if err := json.Unmarshal(req.Arguments, &input); err != nil {
 				return operationresult.Result[*share.PreparedCall]{Status: operationresult.InvalidArguments, Message: err.Error()}, nil
 			}
 			a := input.args
-			if (input.Code == nil) == (input.Path == nil) || (a.Mode != "" && a.Mode != "system" && a.Mode != "uv") || a.Timeout < 0 || a.Timeout > int64((1<<63-1)/time.Second) {
+			if (input.Code == nil) == (input.Path == nil) || (a.Mode != "" && a.Mode != "system" && a.Mode != "uv") {
 				return operationresult.Result[*share.PreparedCall]{Status: operationresult.InvalidArguments, Message: "参数错误"}, nil
 			}
-			if a.Timeout == 0 {
-				a.Timeout = 10
+			var err error
+			a.timeout, err = share.TimeoutDuration(input.TimeoutSeconds, 10*time.Second)
+			if err != nil {
+				return operationresult.Result[*share.PreparedCall]{Status: operationresult.InvalidArguments, Message: err.Error()}, nil
 			}
 			var dir string
 			if input.Path != nil {
@@ -88,7 +91,6 @@ print(await send_file(path="weekly.md"))`).
 				a.Code, dir = string(data), selected.Data.BaseDir
 			} else {
 				a.Code = *input.Code
-				var err error
 				dir, err = workspace.CurrentWorkspaceDir(ctx)
 				if err != nil {
 					return operationresult.Result[*share.PreparedCall]{}, err
@@ -103,7 +105,7 @@ print(await send_file(path="weekly.md"))`).
 					share.ConfirmationField{Key: "work_dir", Label: "工作目录", Value: dir},
 					share.ConfirmationField{Key: "mode", Label: "Python 模式（空为自动）", Value: a.Mode},
 					share.ConfirmationField{Key: "packages", Label: "可能解析或下载的临时依赖", Value: a.Packages},
-					share.ConfirmationField{Key: "timeout", Label: "超时（秒）", Value: a.Timeout},
+					share.ConfirmationField{Key: "timeout_s", Label: "超时（秒）", Value: a.timeout.Seconds()},
 				),
 			}
 			return operationresult.Result[*share.PreparedCall]{Status: operationresult.Success, Data: share.NewPreparedCall(req, share.RiskAssessment{Level: info.Risk}, details, func(ctx context.Context) (operationresult.Result[*share.Result], string, error) {
@@ -144,7 +146,7 @@ func uvOptions(ctx context.Context, env processenv.Environment, dir string, a ar
 }
 
 func run(parent context.Context, env processenv.Environment, dir string, a args) (operationresult.Result[*share.Result], string, error) {
-	ctx, cancel := context.WithTimeout(parent, time.Duration(a.Timeout)*time.Second)
+	ctx, cancel := context.WithTimeout(parent, a.timeout)
 	defer cancel()
 	options, note, err := uvOptions(ctx, env, dir, a)
 	var warnings []string

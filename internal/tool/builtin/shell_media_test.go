@@ -43,10 +43,10 @@ func TestShellMediaInputsAndCleanup(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name, cmd string
-		timeout   int
+		timeout   float64
 		cancel    bool
 	}{
-		{name: "success", cmd: command}, {name: "failure", cmd: "exit 7"}, {name: "timeout", cmd: slow, timeout: 50}, {name: "cancel", cmd: command, cancel: true},
+		{name: "success", cmd: command}, {name: "failure", cmd: "exit 7"}, {name: "timeout", cmd: slow, timeout: 0.05}, {name: "cancel", cmd: command, cancel: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			runCtx := ctx
@@ -55,7 +55,7 @@ func TestShellMediaInputsAndCleanup(t *testing.T) {
 				cancel()
 				runCtx = canceled
 			}
-			raw, _ := json.Marshal(map[string]any{"cmd": test.cmd, "timeout_ms": test.timeout, "media_inputs": []toolshare.MediaInput{{MediaID: item.Data.ID}, {MediaID: item.Data.ID}}})
+			raw, _ := json.Marshal(map[string]any{"cmd": test.cmd, "timeout_s": test.timeout, "media_inputs": []toolshare.MediaInput{{MediaID: item.Data.ID}, {MediaID: item.Data.ID}}})
 			original := string(raw)
 			result, _, err := callTool(runCtx, shell.Definition(), toolshare.CallRequest{Arguments: raw})
 			if test.name == "success" && (err != nil || result.Status != operationresult.Success || strings.Count(result.Data.Content, "shell-media-content") != 2) {

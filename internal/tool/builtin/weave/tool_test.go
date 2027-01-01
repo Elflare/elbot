@@ -67,7 +67,7 @@ try:
 except RuntimeError as exc:
     print(json.dumps([a,b,str(exc)]))
 print("script stderr", file=sys.stderr)`
-			got, _, err := run(share.WithWeaveContext(t.Context(), w), processenv.Environment{}, dir, args{Code: code, Mode: test.mode, Timeout: 10})
+			got, _, err := run(share.WithWeaveContext(t.Context(), w), processenv.Environment{}, dir, args{Code: code, Mode: test.mode, timeout: 10 * time.Second})
 			if err != nil || got.Status != operationresult.Success || !strings.Contains(got.Data.Content, `["first", "second", "denied"]`) || !strings.Contains(got.Data.Content, "stderr:\nscript stderr") {
 				t.Fatalf("result=%+v data=%+v err=%v", got, got.Data, err)
 			}
@@ -98,13 +98,13 @@ func TestFallbackAndTimeout(t *testing.T) {
 		}
 		t.Setenv("PATH", dir)
 		for mode, warning := range map[string]string{"": "", "uv": "未找到 uv，回退到系统 Python。"} {
-			got, _, err := run(t.Context(), processenv.Environment{}, dir, args{Code: "print(42)", Mode: mode, Timeout: 5})
+			got, _, err := run(t.Context(), processenv.Environment{}, dir, args{Code: "print(42)", Mode: mode, timeout: 5 * time.Second})
 			if err != nil || got.Status != operationresult.Success || strings.Join(got.Data.Warnings, "\n") != warning {
 				t.Fatalf("fallback: %+v %v", got, err)
 			}
 		}
 		for mode, reason := range map[string]string{"": "未找到 uv", "uv": "未找到 uv", "system": `改用 mode="uv"。`} {
-			got, _, err := run(t.Context(), processenv.Environment{}, dir, args{Code: "raise AssertionError()", Mode: mode, Packages: []string{"sample"}, Timeout: 5})
+			got, _, err := run(t.Context(), processenv.Environment{}, dir, args{Code: "raise AssertionError()", Mode: mode, Packages: []string{"sample"}, timeout: 5 * time.Second})
 			if err != nil || got.Status != operationresult.InvalidArguments || got.Message != "packages 仅限 uv。"+reason {
 				t.Fatalf("mode=%q packages: %+v %v", mode, got, err)
 			}
@@ -116,7 +116,7 @@ func TestFallbackAndTimeout(t *testing.T) {
 		close(stopped)
 		return operationresult.Result[string]{}, ctx.Err()
 	}}
-	got, _, _ := run(share.WithWeaveContext(t.Context(), w), processenv.Environment{}, dir, args{Code: "await wait()", Mode: "system", Timeout: 1})
+	got, _, _ := run(share.WithWeaveContext(t.Context(), w), processenv.Environment{}, dir, args{Code: "await wait()", Mode: "system", timeout: 1 * time.Second})
 	if got.Status != operationresult.Timeout {
 		t.Fatalf("timeout: %+v", got)
 	}
@@ -140,7 +140,7 @@ func TestUVPreparationFailureAndMissingPython(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
-	a := args{Mode: "uv", Code: "print(42)", Timeout: 5}
+	a := args{Mode: "uv", Code: "print(42)", timeout: 5 * time.Second}
 	_, _, err = run(t.Context(), processenv.Environment{}, dir, a)
 	if err == nil || !strings.Contains(err.Error(), "python3") {
 		t.Fatalf("missing system Python: %v", err)
@@ -197,7 +197,7 @@ func TestTemporaryPackageLeavesProjectDependenciesAlone(t *testing.T) {
 	}
 	t.Setenv("UV_CACHE_DIR", t.TempDir())
 	t.Setenv("UV_OFFLINE", "1")
-	a := args{Code: "import example_weave; print(example_weave.value)", Packages: []string{wheel}, Timeout: 10}
+	a := args{Code: "import example_weave; print(example_weave.value)", Packages: []string{wheel}, timeout: 10 * time.Second}
 	got, _, err := run(t.Context(), processenv.Environment{}, dir, a)
 	if err != nil || got.Status != operationresult.Success || strings.TrimSpace(got.Data.Content) != "42" {
 		t.Fatalf("package run: %+v %v", got, err)

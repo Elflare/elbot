@@ -6,7 +6,9 @@ import (
 	"elbot/internal/llm"
 	"elbot/internal/logging"
 	"encoding/json"
+	"errors"
 	"strings"
+	"time"
 )
 
 // AbsolutePathWorkspaceWarning 由工具在前台使用绝对路径时附加到结果。
@@ -20,6 +22,18 @@ const AbsolutePathWithinWorkspaceWarning = "目标在 workspace 内 ⇒ 须用�
 // results and execution arguments must remain unchanged.
 func TruncateLogContent(text string, limit int) string {
 	return logging.TruncateContent(text, limit)
+}
+
+// TimeoutDuration 将 timeout_s 转为执行时长；非正数使用工具默认值。
+func TimeoutDuration(seconds float64, fallback time.Duration) (time.Duration, error) {
+	if seconds <= 0 {
+		return fallback, nil
+	}
+	nanos := seconds * float64(time.Second)
+	if nanos < 1 || nanos >= 1<<63 {
+		return 0, errors.New("timeout_s 超出可表示的时长范围")
+	}
+	return time.Duration(nanos), nil
 }
 
 type CallRequest struct {

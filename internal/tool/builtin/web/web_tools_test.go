@@ -289,13 +289,13 @@ func TestWebExtractConcurrentPaginationAndCancellation(t *testing.T) {
 				}
 				call := func(ctx context.Context, first bool) <-chan outcome {
 					out := make(chan outcome, 1)
-					args := map[string]any{"url": target, "method": "direct", "proxy": "disabled", "max_chars": 3, "timeout_ms": 3000}
+					args := map[string]any{"url": target, "method": "direct", "proxy": "disabled", "max_chars": 3, "timeout_s": 3}
 					if !first {
 						args["offset"] = 3
 						args["force_refresh"] = true
 					}
 					if first && scenario == "first timeout" || !first && scenario == "second timeout" {
-						args["timeout_ms"] = 1000
+						args["timeout_s"] = 1
 					}
 					raw, _ := json.Marshal(args)
 					go func() {

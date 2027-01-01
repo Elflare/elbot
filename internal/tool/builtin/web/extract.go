@@ -29,14 +29,14 @@ type WebExtractTool struct {
 }
 
 type webExtractArgs struct {
-	URL            string `json:"url"`
-	Offset         int    `json:"offset"`
-	MaxChars       int    `json:"max_chars"`
-	RemoveSelector string `json:"remove_selector"`
-	TimeoutMS      int    `json:"timeout_ms"`
-	Proxy          string `json:"proxy"`
-	Method         string `json:"method"`
-	ForceRefresh   bool   `json:"force_refresh"`
+	URL            string  `json:"url"`
+	Offset         int     `json:"offset"`
+	MaxChars       int     `json:"max_chars"`
+	RemoveSelector string  `json:"remove_selector"`
+	TimeoutSeconds float64 `json:"timeout_s"`
+	Proxy          string  `json:"proxy"`
+	Method         string  `json:"method"`
+	ForceRefresh   bool    `json:"force_refresh"`
 }
 
 func NewWebExtractTool(environment processenv.Environment) *WebExtractTool {
@@ -53,7 +53,7 @@ func (t *WebExtractTool) Definition() toolshare.ToolDefinition {
 		Integer("offset", "Unicode字符偏移，0-based；默认0，越界截到正文边界。").
 		Integer("max_chars", "返回字符上限；≤0/省略→8000，最大16000。").
 		String("remove_selector", "仅Jina；覆盖默认移除项的CSS选择器，如header,.class,#id。").
-		Integer("timeout_ms", "请求超时，ms；≤0/省略→15000。").
+		Number("timeout_s", "请求超时，秒，支持小数；默认15。").
 		String("proxy", "省略→配置/系统代理；disabled→直连；URL→指定代理。").
 		String("method", "默认jina；direct：快速读取静态页；jina：清理杂项、提取正文；markdownnew：保留整页结构和链接。", toolshare.Enum("direct", "jina", "markdownnew")).
 		Boolean("force_refresh", "true→绕过缓存重新获取；默认false。").Build(t.PrepareCall)
@@ -111,9 +111,9 @@ func (t *WebExtractTool) PrepareCall(ctx context.Context, req toolshare.CallRequ
 	}
 	args.MaxChars = min(args.MaxChars, maxExtractChars)
 	key := extractCacheKey(method, url, selector, proxy)
-	timeout := defaultExtractTimeout
-	if args.TimeoutMS > 0 {
-		timeout = time.Duration(args.TimeoutMS) * time.Millisecond
+	timeout, err := toolshare.TimeoutDuration(args.TimeoutSeconds, defaultExtractTimeout)
+	if err != nil {
+		return operationresult.Result[*toolshare.PreparedCall]{Status: operationresult.InvalidArguments, Message: err.Error()}, nil
 	}
 	return operationresult.Result[*toolshare.PreparedCall]{Status: operationresult.Success, Data: toolshare.NewPreparedCall(req, toolshare.RiskAssessment{Level: info.Risk}, []toolshare.ConfirmationDetailBlock{toolshare.FieldsConfirmationDetail(
 		toolshare.ConfirmationField{Key: "url", Label: "提取网页", Value: url},
@@ -122,7 +122,7 @@ func (t *WebExtractTool) PrepareCall(ctx context.Context, req toolshare.CallRequ
 		toolshare.ConfirmationField{Key: "max_chars", Label: "最大字符数", Value: args.MaxChars},
 		toolshare.ConfirmationField{Key: "remove_selector", Label: "移除选择器", Value: selector},
 		toolshare.ConfirmationField{Key: "proxy", Label: "代理", Value: proxy},
-		toolshare.ConfirmationField{Key: "timeout_ms", Label: "超时（ms）", Value: timeout.Milliseconds()},
+		toolshare.ConfirmationField{Key: "timeout_s", Label: "超时（秒）", Value: timeout.Seconds()},
 		toolshare.ConfirmationField{Key: "force_refresh", Label: "强制刷新", Value: args.ForceRefresh},
 	)}, func(ctx context.Context) (operationresult.Result[*toolshare.Result], string, error) {
 		ctx, cancel := context.WithTimeout(ctx, timeout)

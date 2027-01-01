@@ -95,6 +95,10 @@ func (b *Builder) Integer(name, description string, opts ...ParamOption) *Builde
 	return b.param(name, "integer", description, opts...)
 }
 
+func (b *Builder) Number(name, description string, opts ...ParamOption) *Builder {
+	return b.param(name, "number", description, opts...)
+}
+
 func (b *Builder) Boolean(name, description string, opts ...ParamOption) *Builder {
 	return b.param(name, "boolean", description, opts...)
 }

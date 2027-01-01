@@ -350,7 +350,7 @@ func TestShellToolCancelStopsCommand(t *testing.T) {
 	ctx := workspacepath.WithWorkspaceStore(context.Background(), &testWorkspaceStore{dir: workspace})
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	args, _ := json.Marshal(map[string]any{"cmd": "echo started > started.txt; while :; do sleep 60; done", "timeout_ms": 10000})
+	args, _ := json.Marshal(map[string]any{"cmd": "echo started > started.txt; while :; do sleep 60; done", "timeout_s": 10})
 	done := make(chan struct {
 		result operationresult.Result[*toolshare.Result]
 		err    error

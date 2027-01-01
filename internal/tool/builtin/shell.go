@@ -37,9 +37,9 @@ type ShellTool struct {
 }
 
 type shellArgs struct {
-	MediaInputs []toolshare.MediaInput `json:"media_inputs"`
-	Cmd         string                 `json:"cmd"`
-	TimeoutMS   int                    `json:"timeout_ms"`
+	MediaInputs    []toolshare.MediaInput `json:"media_inputs"`
+	Cmd            string                 `json:"cmd"`
+	TimeoutSeconds float64                `json:"timeout_s"`
 }
 
 type shellData struct {
@@ -87,7 +87,7 @@ func shellBuilder() *toolshare.Builder {
 		SuperadminOnly().
 		DependsOn("workspace", "draft").
 		String("cmd", "命令。", toolshare.Required()).
-		Integer("timeout_ms", "超时，ms；≤0/省略→10000。").
+		Number("timeout_s", "超时，秒，支持小数；默认10。").
 		Weavable().
 		ObjectArray("media_inputs", "第i项媒体→路径环境变量ELBOT_MEDIA_i，i从1开始；按当前shell语法引用。", map[string]any{"media": map[string]any{"type": "string", "pattern": "^media:[0-9a-f]{64}$"}}, []string{"media"})
 }
@@ -99,9 +99,9 @@ func (t ShellTool) PrepareCall(ctx context.Context, req toolshare.CallRequest, i
 		return operationresult.Result[*toolshare.PreparedCall]{Status: operationresult.InvalidArguments, Message: err.Error()}, nil
 	}
 
-	timeout := defaultShellTimeout
-	if args.TimeoutMS > 0 {
-		timeout = time.Duration(args.TimeoutMS) * time.Millisecond
+	timeout, err := toolshare.TimeoutDuration(args.TimeoutSeconds, defaultShellTimeout)
+	if err != nil {
+		return operationresult.Result[*toolshare.PreparedCall]{Status: operationresult.InvalidArguments, Message: err.Error()}, nil
 	}
 
 	var file *syntax.File
@@ -145,7 +145,7 @@ func (t ShellTool) PrepareCall(ctx context.Context, req toolshare.CallRequest, i
 		toolshare.CodeConfirmationDetail(currentShellDesc(), cmdText),
 		toolshare.FieldsConfirmationDetail(
 			toolshare.ConfirmationField{Key: "work_dir", Label: "工作目录", Value: workDir},
-			toolshare.ConfirmationField{Key: "timeout_ms", Label: "超时（ms）", Value: timeout.Milliseconds()},
+			toolshare.ConfirmationField{Key: "timeout_s", Label: "超时（秒）", Value: timeout.Seconds()},
 			toolshare.ConfirmationField{Key: "media_inputs", Label: "输入媒体", Value: args.MediaInputs},
 		),
 	}
